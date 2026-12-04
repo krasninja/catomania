@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Threading;
 using Catomania.Abstractions;
 using Catomania.Models;
@@ -7,25 +8,42 @@ namespace Catomania.Services;
 
 /// <summary>
 /// Runs the chase loop: reads the cursor position, advances <see cref="AnimalSimulator" /> and moves the window.
+/// While the animal is awake the loop ticks on the animation frames of the window, in step with the display
+/// refresh. While it sleeps, the loop ticks on a timer at a low rate, so the process wakes up rarely.
 /// </summary>
 public sealed class AnimalChaseService : IDisposable
 {
     /// <summary>
-    /// Interval between simulation ticks, roughly 60 frames per second.
+    /// Shortest interval between ticks on animation frames. Every frame is a tick on displays up to 100 Hz, on
+    /// faster displays every second or third frame is, so the animal is not simulated and drawn more often than
+    /// the eye can tell.
     /// </summary>
-    public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(16);
+    public static readonly TimeSpan MinFrameTickInterval = TimeSpan.FromMilliseconds(9.5);
+
+    /// <summary>
+    /// Interval between ticks while the animal sleeps and is drawn at a low frame rate.
+    /// </summary>
+    public static readonly TimeSpan SleepTickInterval = TimeSpan.FromSeconds(SleepRenderRefreshSeconds);
 
     private const double CursorPositionRefreshSeconds = 1.0 / 15;
     private const double WorkAreasRefreshSeconds = 1;
     private const double SleepRenderRefreshSeconds = 1.0 / 15;
     private const double SpawnOffsetY = 90;
 
+    // How long the awake animal waits for an animation frame before the timer ticks it instead.
+    private static readonly TimeSpan FrameStallTimeout = TimeSpan.FromMilliseconds(250);
+
     private readonly IAnimalHost _host;
     private readonly ICursorPositionProvider _cursorPositionProvider;
     private readonly AnimalSimulator _simulator;
     private readonly AppSettings _settings;
+    private readonly Action<TimeSpan> _onAnimationFrame;
 
     private DispatcherTimer? _timer;
+    private bool _isRunning;
+    private bool _isFrameRequested;
+    private bool _isSleeping;
+    private TimeSpan? _lastTickFrameTime;
 
     private IReadOnlyList<SimulationRect> _workAreas = [];
     private SimulationRect _bounds;
@@ -56,6 +74,7 @@ public sealed class AnimalChaseService : IDisposable
         _cursorPositionProvider = cursorPositionProvider ?? throw new ArgumentNullException(nameof(cursorPositionProvider));
         _simulator = simulator ?? throw new ArgumentNullException(nameof(simulator));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _onAnimationFrame = OnAnimationFrame;
         ApplySettings();
     }
 
@@ -77,22 +96,29 @@ public sealed class AnimalChaseService : IDisposable
         _workAreas = _host.GetWorkAreas();
         var center = _host.GetCenter();
         _bounds = ComputeBounds(center);
-        _lastTickTimestamp = Environment.TickCount64;
+        _lastTickTimestamp = Stopwatch.GetTimestamp();
+        _lastTickFrameTime = null;
+        _isRunning = true;
 
         // The timer is created lazily, so the service can be used without a running dispatcher.
         if (_timer == null)
         {
-            _timer = new DispatcherTimer { Interval = TickInterval };
+            _timer = new DispatcherTimer { Interval = SleepTickInterval };
             _timer.Tick += OnTimerTick;
         }
 
         _timer.Start();
+        RequestFrame();
     }
 
     /// <summary>
     /// Stop the loop.
     /// </summary>
-    public void Stop() => _timer?.Stop();
+    public void Stop()
+    {
+        _isRunning = false;
+        _timer?.Stop();
+    }
 
     /// <summary>
     /// Apply the settings that affect the simulation.
@@ -174,11 +200,16 @@ public sealed class AnimalChaseService : IDisposable
         {
             _host.ApplyRenderState(renderState);
         }
+
+        // The sleeping animal is ticked by the timer only, the frames resume when it wakes up.
+        _isSleeping = renderState.State == AnimalAnimationState.Sleep;
+        RequestFrame();
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        _isRunning = false;
         if (_timer != null)
         {
             _timer.Stop();
@@ -189,10 +220,54 @@ public sealed class AnimalChaseService : IDisposable
         (_cursorPositionProvider as IDisposable)?.Dispose();
     }
 
+    private void RequestFrame()
+    {
+        if (!_isRunning || _isFrameRequested || _isSleeping)
+        {
+            return;
+        }
+
+        _isFrameRequested = true;
+        _host.RequestAnimationFrame(_onAnimationFrame);
+    }
+
+    private void OnAnimationFrame(TimeSpan frameTime)
+    {
+        _isFrameRequested = false;
+        if (!_isRunning)
+        {
+            return;
+        }
+
+        var sinceLastTick = frameTime - _lastTickFrameTime;
+        if (sinceLastTick is { } elapsed && elapsed >= TimeSpan.Zero && elapsed < MinFrameTickInterval)
+        {
+            // A fast display, skip the frame.
+            RequestFrame();
+            return;
+        }
+
+        _lastTickFrameTime = frameTime;
+        TickNow();
+    }
+
     private void OnTimerTick(object? sender, EventArgs e)
     {
-        var timestamp = Environment.TickCount64;
-        var deltaSeconds = (timestamp - _lastTickTimestamp) / 1000.0;
+        // Ticks the sleeping animal. While the animal is awake the animation frames tick it, and the timer steps in
+        // only when they stop coming, so it does not tick right before a late frame.
+        var timeout = _isSleeping ? SleepTickInterval / 2 : FrameStallTimeout;
+        if (Stopwatch.GetElapsedTime(_lastTickTimestamp) >= timeout)
+        {
+            TickNow();
+        }
+    }
+
+    private void TickNow()
+    {
+        // Stopwatch rather than Environment.TickCount64, which advances in steps of 15.6 ms on Windows
+        // and would make the animation stutter.
+        var timestamp = Stopwatch.GetTimestamp();
+        var deltaSeconds = Stopwatch.GetElapsedTime(_lastTickTimestamp, timestamp).TotalSeconds;
         _lastTickTimestamp = timestamp;
         Tick(deltaSeconds);
     }

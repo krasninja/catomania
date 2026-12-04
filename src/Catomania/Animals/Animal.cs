@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
 using Catomania.Models;
@@ -45,7 +46,12 @@ public abstract class Animal
     private const double ShakeJiggles = 7;
     private const double ShakeSkew = 0.2;
 
+    private const int ZzzFadeSteps = 32;
+
     private static readonly Geometry[] ZzzGeometries = [CreateZ(3), CreateZ(4.1), CreateZ(5.2)];
+
+    // The pens are shared by all animals of a kind or a palette, they are released with them.
+    private static readonly ConditionalWeakTable<IPen, IPen[]> FadedZzzPens = new();
 
     /// <summary>
     /// Gets the kind of the animal.
@@ -261,25 +267,85 @@ public abstract class Animal
     }
 
     /// <summary>
+    /// Create an ellipse geometry.
+    /// </summary>
+    /// <param name="center">Center.</param>
+    /// <param name="radiusX">Horizontal radius.</param>
+    /// <param name="radiusY">Vertical radius.</param>
+    /// <returns>Ellipse geometry.</returns>
+    protected static Geometry CreateEllipse(Point center, double radiusX, double radiusY)
+        => new EllipseGeometry(new Rect(center.X - radiusX, center.Y - radiusY, radiusX * 2, radiusY * 2));
+
+    /// <summary>
+    /// Cut the part of the shape that lies inside the clip, once, when the animal is created. Drawing the result
+    /// looks the same as drawing the shape under <see cref="DrawingContext.PushGeometryClip" />, without the cost
+    /// of an anti-aliased clip on every frame.
+    /// </summary>
+    /// <param name="clip">Clip geometry.</param>
+    /// <param name="shape">Shape to clip.</param>
+    /// <returns>Part of the shape inside the clip.</returns>
+    protected static Geometry ClipTo(Geometry clip, Geometry shape)
+        => new CombinedGeometry(GeometryCombineMode.Intersect, clip, shape);
+
+    /// <summary>
+    /// Cut the part of the stroke of the shape that lies inside the clip, see <see cref="ClipTo" />. Fill the result
+    /// with the brush of the pen.
+    /// </summary>
+    /// <param name="clip">Clip geometry.</param>
+    /// <param name="shape">Shape to stroke.</param>
+    /// <param name="pen">Pen of the stroke.</param>
+    /// <returns>Part of the stroke inside the clip.</returns>
+    protected static Geometry ClipStrokeTo(Geometry clip, Geometry shape, IPen pen)
+        => ClipTo(clip, shape.GetWidenedGeometry(pen));
+
+    /// <summary>
     /// Draw the "zzz" floating up from a sleeping animal.
     /// </summary>
     /// <param name="context">Drawing context.</param>
-    /// <param name="pen">Pen of the letters.</param>
+    /// <param name="pen">Pen of the letters, with a solid color brush.</param>
     /// <param name="origin">Where the letters start, in the design space.</param>
     /// <param name="phase">Animation phase in radians.</param>
     protected static void DrawZzz(DrawingContext context, IPen pen, Point origin, double phase)
     {
+        ArgumentNullException.ThrowIfNull(context);
+
+        // The letters fade with pens of a translucent color rather than with an opacity layer, which Skia has to
+        // render offscreen and blend back.
+        var fadedPens = FadedZzzPens.GetValue(pen, CreateFadedPens);
         for (var i = 0; i < ZzzGeometries.Length; i++)
         {
             var progress = ((phase / TwoPi) + (i / 3.0)) % 1.0;
+            var fade = (int)Math.Round(Math.Sin(progress * Math.PI) * ZzzFadeSteps);
+            if (fade <= 0)
+            {
+                continue;
+            }
+
             var x = origin.X + (progress * 16) + i;
             var y = origin.Y - (progress * 20) - (i * 3);
             using (context.PushTransform(Matrix.CreateTranslation(x, y)))
-            using (context.PushOpacity(Math.Sin(progress * Math.PI)))
             {
-                context.DrawGeometry(null, pen, ZzzGeometries[i]);
+                context.DrawGeometry(null, fadedPens[fade], ZzzGeometries[i]);
             }
         }
+    }
+
+    // Index is the opacity in steps of 1 / ZzzFadeSteps, the last pen is fully opaque.
+    private static IPen[] CreateFadedPens(IPen pen)
+    {
+        if (pen.Brush is not ISolidColorBrush brush)
+        {
+            throw new ArgumentException("The pen of the letters must have a solid color brush.", nameof(pen));
+        }
+
+        var pens = new IPen[ZzzFadeSteps + 1];
+        for (var i = 0; i < pens.Length; i++)
+        {
+            var faded = new SolidColorBrush(brush.Color, brush.Opacity * i / ZzzFadeSteps);
+            pens[i] = new Pen(faded, pen.Thickness, pen.DashStyle, pen.LineCap, pen.LineJoin, pen.MiterLimit);
+        }
+
+        return pens;
     }
 
     private static Geometry CreateZ(double size)

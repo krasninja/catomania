@@ -47,4 +47,10 @@ public interface IAnimalHost
     /// </summary>
     /// <param name="state">Render state.</param>
     void ApplyRenderState(AnimalRenderState state);
+
+    /// <summary>
+    /// Call the action once, before the next frame is rendered, in step with the display refresh.
+    /// </summary>
+    /// <param name="action">Action that receives the time of the frame.</param>
+    void RequestAnimationFrame(Action<TimeSpan> action);
 }

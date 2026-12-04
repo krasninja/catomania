@@ -34,6 +34,11 @@ public sealed class Cat : Animal
     private const double LickHeadTilt = 0.7;
     private const double DanglingLegLength = 20;
 
+    // The tail sways at half the phase rate, so its motion repeats every two phase cycles. The cycle is split into
+    // enough steps for the tail to move smoothly at any size.
+    private const double TailPhasePeriod = 2 * TwoPi;
+    private const int TailPhaseSteps = 512;
+
     // The head is drawn bigger than in life, like the heads of the other animals, it grows around this point.
     private const double HeadScale = 1.3;
     private static readonly Point HeadScaleCenter = new(73, 46);
@@ -62,6 +67,14 @@ public sealed class Cat : Animal
     private static readonly Geometry HappyMouth = CreateHappyMouth();
 
     private static readonly IBrush Tongue = new SolidColorBrush(Color.FromUInt32(0xFFE5737E));
+
+    private static readonly Geometry HappyTongue = ClipTo(HappyMouth, CreateEllipse(new Point(76.4, 55.9), 2, 1.3));
+
+    // The tails move with the phase only, the shapes are made for a fixed number of phase steps and reused,
+    // rather than built on every frame.
+    private static readonly Geometry?[] UprightTails = new Geometry?[TailPhaseSteps];
+    private static readonly Geometry?[] DraggedTails = new Geometry?[TailPhaseSteps];
+    private static readonly Geometry?[] LickingTails = new Geometry?[TailPhaseSteps];
 
     private static readonly double[] EyeXs = [69, 79];
 
@@ -181,7 +194,7 @@ public sealed class Cat : Animal
         {
             AnimalAnimationState.Run => -(1 - Math.Cos(midStance)) * 1.5,
             AnimalAnimationState.Walk => Math.Cos(midStance) * 1.2,
-            AnimalAnimationState.Dragged => (Math.Sin(phase * 0.5) * 1.5) - 2,
+            AnimalAnimationState.Dragged => GetDraggedBob(phase),
             _ => Math.Sin(phase * 0.5) * 0.6,
         };
         var stretch = isRunning ? 1.05 : 1.0;
@@ -268,8 +281,9 @@ public sealed class Cat : Animal
         DrawShadow(context, palette.ShadowBrush, state, 46, 30, 4);
 
         // The tail lies on the ground, the tip twitches.
-        var tailTip = new Point(7, 86 + (Math.Sin(state.Phase * 1.5) * 2));
-        var tail = CreateCurve(new Point(30, 84), new Point(20, 92), new Point(9, 93), tailTip);
+        var tailStep = GetTailStep(state.Phase, out var tailPhase);
+        var tailTip = new Point(7, 86 + (Math.Sin(tailPhase * 1.5) * 2));
+        var tail = LickingTails[tailStep] ??= CreateCurve(new Point(30, 84), new Point(20, 92), new Point(9, 93), tailTip);
         context.DrawGeometry(null, palette.TailOutlinePen, tail);
         context.DrawGeometry(null, palette.TailPen, tail);
         context.DrawEllipse(palette.FurDark, palette.OutlinePen, tailTip, 4.2, 4.2);
@@ -310,34 +324,64 @@ public sealed class Cat : Animal
 
     private static void DrawTail(DrawingContext context, CatPalette palette, double bob, double phase, bool isDragged)
     {
-        // Each part of the tail follows the previous one with a delay, so the sway runs to the tip as a wave.
-        double Sway(double delay) => Math.Sin((phase * 0.5) - delay) * 6;
+        var step = GetTailStep(phase, out var tailPhase);
 
-        Geometry tail;
-        Point tip;
+        // Each part of the tail follows the previous one with a delay, so the sway runs to the tip as a wave.
+        double Sway(double delay) => Math.Sin((tailPhase * 0.5) - delay) * 6;
+
         if (isDragged)
         {
-            tip = new Point(26, 93);
-            tail = CreateCurve(
-                new Point(28, 66 + bob),
-                new Point(20, 76 + bob + Sway(0)),
+            // The tip hangs down, the base moves with the body.
+            var draggedBob = GetDraggedBob(tailPhase);
+            var draggedTip = new Point(26, 93);
+            var draggedTail = DraggedTails[step] ??= CreateCurve(
+                new Point(28, 66 + draggedBob),
+                new Point(20, 76 + draggedBob + Sway(0)),
                 new Point(20, 86),
-                tip);
-        }
-        else
-        {
-            tip = new Point(13 + (Sway(1.2) * 0.5), 34 + bob + (Sway(1.2) * 1.1));
-            tail = CreateCurve(
-                new Point(26, 62 + bob),
-                new Point(14, 60 + bob + (Sway(0) * 0.4)),
-                new Point(8 + (Sway(0.6) * 0.3), 46 + bob + Sway(0.6)),
-                tip);
+                draggedTip);
+            DrawTailShape(context, palette, draggedTail, draggedTip);
+            return;
         }
 
+        // The whole tail moves up and down with the body.
+        var tip = new Point(13 + (Sway(1.2) * 0.5), 34 + (Sway(1.2) * 1.1));
+        var tail = UprightTails[step] ??= CreateCurve(
+            new Point(26, 62),
+            new Point(14, 60 + (Sway(0) * 0.4)),
+            new Point(8 + (Sway(0.6) * 0.3), 46 + Sway(0.6)),
+            tip);
+        using (context.PushTransform(Matrix.CreateTranslation(0, bob)))
+        {
+            DrawTailShape(context, palette, tail, tip);
+        }
+    }
+
+    private static void DrawTailShape(DrawingContext context, CatPalette palette, Geometry tail, Point tip)
+    {
         context.DrawGeometry(null, palette.TailOutlinePen, tail);
         context.DrawGeometry(null, palette.TailPen, tail);
         context.DrawEllipse(palette.FurDark, palette.OutlinePen, tip, 4.2, 4.2);
     }
+
+    /// <summary>
+    /// Get the step of the tail motion closest to the phase.
+    /// </summary>
+    /// <param name="phase">Animation phase in radians.</param>
+    /// <param name="stepPhase">Phase of the step, to compute the tail shape for the step from.</param>
+    /// <returns>Index of the step.</returns>
+    private static int GetTailStep(double phase, out double stepPhase)
+    {
+        var step = (int)(Math.Round(phase / TailPhasePeriod * TailPhaseSteps) % TailPhaseSteps);
+        if (step < 0)
+        {
+            step += TailPhaseSteps;
+        }
+
+        stepPhase = step * TailPhasePeriod / TailPhaseSteps;
+        return step;
+    }
+
+    private static double GetDraggedBob(double phase) => (Math.Sin(phase * 0.5) * 1.5) - 2;
 
     private static void DrawStripes(DrawingContext context, CatPalette palette, double bob)
     {
@@ -440,10 +484,7 @@ public sealed class Cat : Animal
     {
         context.DrawLine(palette.FacePen, new Point(76.4, 51.7), new Point(76.4, 52.6));
         context.DrawGeometry(palette.Pupil, null, HappyMouth);
-        using (context.PushGeometryClip(HappyMouth))
-        {
-            context.DrawEllipse(Tongue, null, new Point(76.4, 55.9), 2, 1.3);
-        }
+        context.DrawGeometry(Tongue, null, HappyTongue);
     }
 
     private static Geometry CreateHappyMouth()

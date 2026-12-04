@@ -199,6 +199,131 @@ public class AnimalChaseServiceTests
         Assert.Equal(950, service.Simulator.Position.Y, 6);
     }
 
+    [Fact]
+    public Task Start_ShouldTickOnEveryAnimationFrame()
+        => TestHeadlessSession.Instance.Dispatch(() =>
+        {
+            // Arrange.
+            var host = new FakeAnimalHost();
+            using var service = CreateService(host, new StubCursorPositionProvider(new ScreenPoint(1500, 500)));
+
+            // Act.
+            service.Start();
+            host.RenderFrame(FromHz(60, 1));
+            host.RenderFrame(FromHz(60, 2));
+            host.RenderFrame(FromHz(60, 3));
+
+            // Assert.
+            Assert.Equal(3, host.RenderStateCalls);
+            Assert.NotNull(host.PendingFrame);
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Start_FastDisplay_ShouldSkipFramesTooCloseToTheLastTick()
+        => TestHeadlessSession.Instance.Dispatch(() =>
+        {
+            // Arrange.
+            var host = new FakeAnimalHost();
+            using var service = CreateService(host, new StubCursorPositionProvider(new ScreenPoint(1500, 500)));
+            service.Start();
+
+            // Act. A 144 Hz display.
+            for (var frame = 1; frame <= 6; frame++)
+            {
+                host.RenderFrame(FromHz(144, frame));
+            }
+
+            // Assert. Every second frame is a tick, 72 per second.
+            Assert.Equal(3, host.RenderStateCalls);
+            Assert.NotNull(host.PendingFrame);
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Tick_AnimalFallsAsleep_ShouldStopRequestingAnimationFrames()
+        => TestHeadlessSession.Instance.Dispatch(() =>
+        {
+            // Arrange. The cursor stays still next to the animal.
+            var host = new FakeAnimalHost();
+            var provider = new StubCursorPositionProvider(host.Center);
+            var settings = new AppSettings { SleepAfterSeconds = 1 };
+            using var service = CreateService(host, provider, settings);
+            service.Start();
+
+            // Act.
+            FallAsleep(service, host);
+            host.RenderFrame(FromHz(60, 1));
+
+            // Assert.
+            Assert.Equal(AnimalAnimationState.Sleep, host.LastRenderState.State);
+            Assert.Null(host.PendingFrame);
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Tick_AnimalWakesUp_ShouldRequestAnimationFramesAgain()
+        => TestHeadlessSession.Instance.Dispatch(() =>
+        {
+            // Arrange.
+            var host = new FakeAnimalHost();
+            var provider = new StubCursorPositionProvider(host.Center);
+            var settings = new AppSettings { SleepAfterSeconds = 1 };
+            using var service = CreateService(host, provider, settings);
+            service.Start();
+            FallAsleep(service, host);
+            host.RenderFrame(FromHz(60, 1));
+
+            // Act. The cursor moves away, the timer ticks the sleeping animal.
+            provider.Position = new ScreenPoint(1500, 500);
+            service.Tick(0.1);
+
+            // Assert.
+            Assert.NotEqual(AnimalAnimationState.Sleep, host.LastRenderState.State);
+            Assert.NotNull(host.PendingFrame);
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Stop_ShouldNotTickOnTheRequestedFrame()
+        => TestHeadlessSession.Instance.Dispatch(() =>
+        {
+            // Arrange.
+            var host = new FakeAnimalHost();
+            using var service = CreateService(host, new StubCursorPositionProvider(new ScreenPoint(1500, 500)));
+            service.Start();
+
+            // Act.
+            service.Stop();
+            host.RenderFrame(FromHz(60, 1));
+
+            // Assert.
+            Assert.Equal(0, host.RenderStateCalls);
+            Assert.Null(host.PendingFrame);
+        }, CancellationToken.None);
+
+    [Fact]
+    public void Tick_NotStarted_ShouldNotRequestAnimationFrames()
+    {
+        // Arrange.
+        var host = new FakeAnimalHost();
+        var service = CreateService(host, new StubCursorPositionProvider(new ScreenPoint(1500, 500)));
+
+        // Act.
+        service.Tick(1.0 / 60);
+
+        // Assert.
+        Assert.Null(host.PendingFrame);
+    }
+
+    private static TimeSpan FromHz(double hertz, int frame) => TimeSpan.FromSeconds(frame / hertz);
+
+    private static void FallAsleep(AnimalChaseService service, FakeAnimalHost host)
+    {
+        for (var i = 0; i < 40 && host.LastRenderState.State != AnimalAnimationState.Sleep; i++)
+        {
+            service.Tick(0.1);
+        }
+
+        Assert.Equal(AnimalAnimationState.Sleep, host.LastRenderState.State);
+    }
+
     /// <summary>
     /// Create the service the same way the application does: the animal starts where the window is.
     /// </summary>
@@ -242,7 +367,32 @@ public class AnimalChaseServiceTests
 
         public IReadOnlyList<SimulationRect> GetWorkAreas() => WorkAreas;
 
-        public void ApplyRenderState(AnimalRenderState state) => LastRenderState = state;
+        public void ApplyRenderState(AnimalRenderState state)
+        {
+            LastRenderState = state;
+            RenderStateCalls++;
+        }
+
+        public int RenderStateCalls { get; private set; }
+
+        public Action<TimeSpan>? PendingFrame { get; private set; }
+
+        public void RequestAnimationFrame(Action<TimeSpan> action)
+        {
+            Assert.Null(PendingFrame);
+            PendingFrame = action;
+        }
+
+        /// <summary>
+        /// Render a frame: call the action requested for it.
+        /// </summary>
+        public void RenderFrame(TimeSpan frameTime)
+        {
+            var action = PendingFrame;
+            Assert.NotNull(action);
+            PendingFrame = null;
+            action(frameTime);
+        }
     }
 
     private sealed class StubCursorPositionProvider : ICursorPositionProvider

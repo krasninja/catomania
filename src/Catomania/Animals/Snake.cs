@@ -51,8 +51,6 @@ public sealed class Snake : Animal
     private static readonly Geometry LeafBlade = StreamGeometry.Parse("M1 -6 C4 -12 11 -12 13 -11 C11 -6 6 -4 1 -6 Z");
     private static readonly Geometry LeafVein = StreamGeometry.Parse("M2.5 -6.6 Q7 -9 11 -10.6");
 
-    private static readonly Dictionary<(IBrush Brush, int QuarterWidth), IPen> TubePens = [];
-
     // Spots on the back, as indices of the body points.
     private static readonly int[] SpotIndices = [8, 13, 18];
 
@@ -68,6 +66,16 @@ public sealed class Snake : Animal
     private static readonly Geometry Mouth = CreateMouth(HeadRadiusX, HeadRadiusY, 0.32, 0.26);
     private static readonly Geometry SleepingMouth = CreateMouth(SleepingHeadRadiusX, SleepingHeadRadiusY, 0.22, 0.18);
     private static readonly Geometry HappyMouth = CreateHappyMouth(HeadRadiusX, HeadRadiusY);
+
+    // The pale chin and the tongue are cut to the head and the mouth once, rather than clipped on every frame.
+    private static readonly Geometry Chin = ClipTo(HeadClip, CreateChin(HeadRadiusX, HeadRadiusY));
+    private static readonly Geometry SleepingChin = ClipTo(
+        SleepingHeadClip, CreateChin(SleepingHeadRadiusX, SleepingHeadRadiusY));
+
+    private static readonly Geometry HappyTongue = ClipTo(
+        HappyMouth,
+        CreateEllipse(new Point(HeadRadiusX * 0.48, HeadRadiusY * 0.68), HeadRadiusX * 0.17, HeadRadiusY * 0.12));
+
     private static readonly Geometry ClosedEye = CreateClosedEye(HeadRadiusY * 0.3);
     private static readonly Geometry SleepingClosedEye = CreateClosedEye(SleepingHeadRadiusY * 0.3);
 
@@ -80,6 +88,11 @@ public sealed class Snake : Animal
         6, new Point(52, 84), new Point(56, 82), new Point(59, 79), new Point(62, 76));
 
     private static readonly double[] SleepingNeckWidths = [RingWidth, RingWidth, RingWidth, RingWidth, RingWidth, RingWidth];
+
+    private static readonly Geometry SleepingTailOutline = CreateTube(SleepingTailPoints, SleepingTailWidths, OutlineWidth);
+    private static readonly Geometry SleepingTail = CreateTube(SleepingTailPoints, SleepingTailWidths, 0);
+    private static readonly Geometry SleepingNeckOutline = CreateTube(SleepingNeckPoints, SleepingNeckWidths, OutlineWidth);
+    private static readonly Geometry SleepingNeck = CreateTube(SleepingNeckPoints, SleepingNeckWidths, 0);
 
     private readonly Point[] _bodyPoints = new Point[BodyPointCount];
     private readonly double[] _bodyWidths = new double[BodyPointCount];
@@ -248,8 +261,10 @@ public sealed class Snake : Animal
             }
 
             // The tail coils on top of the ring.
-            DrawTube(context, SleepingTailPoints, SleepingTailWidths, SkinBrush, true);
-            DrawTube(context, SleepingNeckPoints, SleepingNeckWidths, SkinBrush, true);
+            context.DrawGeometry(OutlineBrush, null, SleepingTailOutline);
+            context.DrawGeometry(SkinBrush, null, SleepingTail);
+            context.DrawGeometry(OutlineBrush, null, SleepingNeckOutline);
+            context.DrawGeometry(SkinBrush, null, SleepingNeck);
         }
 
         // The head rests on the ring, the leaf droops over it.
@@ -342,11 +357,7 @@ public sealed class Snake : Animal
         using (context.PushTransform(Matrix.CreateRotation(angle) * Matrix.CreateTranslation(center.X, center.Y)))
         {
             context.DrawEllipse(SkinBrush, null, default, radiusX, radiusY);
-            using (context.PushGeometryClip(pose == HeadPose.Asleep ? SleepingHeadClip : HeadClip))
-            {
-                // Pale chin.
-                context.DrawEllipse(Belly, null, new Point(radiusX * 0.3, radiusY * 0.78), radiusX * 0.72, radiusY * 0.42);
-            }
+            context.DrawGeometry(Belly, null, pose == HeadPose.Asleep ? SleepingChin : Chin);
 
             context.DrawEllipse(null, OutlinePen, default, radiusX, radiusY);
 
@@ -367,10 +378,7 @@ public sealed class Snake : Animal
             else if (isHappy)
             {
                 context.DrawGeometry(OpenMouth, null, HappyMouth);
-                using (context.PushGeometryClip(HappyMouth))
-                {
-                    context.DrawEllipse(TongueBrush, null, new Point(radiusX * 0.48, radiusY * 0.68), radiusX * 0.17, radiusY * 0.12);
-                }
+                context.DrawGeometry(TongueBrush, null, HappyTongue);
             }
             else
             {
@@ -430,8 +438,7 @@ public sealed class Snake : Animal
     }
 
     /// <summary>
-    /// Draw a tube of varying width along a polyline as round capped segments. Unlike an outline polygon,
-    /// the strokes do not fold where the fat body bends sharply.
+    /// Draw a tube of varying width along a polyline, see <see cref="CreateTube" />.
     /// </summary>
     /// <param name="context">Drawing context.</param>
     /// <param name="points">Points along the middle of the tube.</param>
@@ -444,30 +451,57 @@ public sealed class Snake : Animal
         // The whole outline goes first, so the fill covers it at the joints.
         if (isOutlined)
         {
-            for (var i = 1; i < points.Length; i++)
-            {
-                var width = ((widths[i - 1] + widths[i]) / 2) + (OutlineWidth * 2);
-                context.DrawLine(GetTubePen(OutlineBrush, width), points[i - 1], points[i]);
-            }
+            context.DrawGeometry(OutlineBrush, null, CreateTube(points, widths, OutlineWidth));
         }
 
-        for (var i = 1; i < points.Length; i++)
-        {
-            context.DrawLine(GetTubePen(brush, (widths[i - 1] + widths[i]) / 2), points[i - 1], points[i]);
-        }
+        context.DrawGeometry(brush, null, CreateTube(points, widths, 0));
     }
 
-    private static IPen GetTubePen(IBrush brush, double width)
+    /// <summary>
+    /// Create a tube of varying width along a polyline as the union of round capped segments, the shapes of thick
+    /// lines with round caps. Unlike an outline polygon, it does not fold where the fat body bends sharply. The
+    /// segments are a single geometry, so the tube is drawn at once rather than line by line.
+    /// </summary>
+    /// <param name="points">Points along the middle of the tube.</param>
+    /// <param name="widths">Width of the tube at every point.</param>
+    /// <param name="grow">Distance to grow the tube by on every side, for the outline.</param>
+    /// <returns>Tube geometry.</returns>
+    private static Geometry CreateTube(ReadOnlySpan<Point> points, ReadOnlySpan<double> widths, double grow)
     {
-        // Widths are rounded to a quarter of a unit, so a few dozen pens serve every frame.
-        var key = (Brush: brush, QuarterWidth: (int)Math.Round(width * 4));
-        if (!TubePens.TryGetValue(key, out var pen))
+        var geometry = new StreamGeometry();
+        using var context = geometry.Open();
+
+        // All segments go around in the same direction, so where they overlap the nonzero rule fills their union.
+        context.SetFillRule(FillRule.NonZero);
+        for (var i = 1; i < points.Length; i++)
         {
-            pen = new Pen(brush, key.QuarterWidth / 4.0, null, PenLineCap.Round, PenLineJoin.Round);
-            TubePens[key] = pen;
+            AddCapsule(context, points[i - 1], points[i], ((widths[i - 1] + widths[i]) / 4) + grow);
         }
 
-        return pen;
+        return geometry;
+    }
+
+    // A thick line with round caps: along one side, around the end, back along the other side and around the start.
+    // The quarter circles of the caps are cubic Bezier curves.
+    private static void AddCapsule(StreamGeometryContext context, Point start, Point end, double radius)
+    {
+        const double arcHandle = 0.5522847498;
+        Vector delta = end - start;
+        var length = delta.Length;
+        var along = length > 1e-9 ? delta / length : new Vector(1, 0);
+        var forward = along * radius;
+        var side = new Vector(-along.Y, along.X) * radius;
+        var forwardHandle = forward * arcHandle;
+        var sideHandle = side * arcHandle;
+
+        context.BeginFigure(start + side, true);
+        context.LineTo(end + side);
+        context.CubicBezierTo(end + side + forwardHandle, end + forward + sideHandle, end + forward);
+        context.CubicBezierTo(end + forward - sideHandle, end - side + forwardHandle, end - side);
+        context.LineTo(start - side);
+        context.CubicBezierTo(start - side - forwardHandle, start - forward - sideHandle, start - forward);
+        context.CubicBezierTo(start - forward + sideHandle, start + side - forwardHandle, start + side);
+        context.EndFigure(true);
     }
 
     /// <summary>
@@ -519,6 +553,9 @@ public sealed class Snake : Animal
 
         return geometry;
     }
+
+    private static Geometry CreateChin(double radiusX, double radiusY)
+        => CreateEllipse(new Point(radiusX * 0.3, radiusY * 0.78), radiusX * 0.72, radiusY * 0.42);
 
     private static Geometry CreateClosedEye(double radius)
     {

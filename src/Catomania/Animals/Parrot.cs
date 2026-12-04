@@ -67,6 +67,25 @@ public sealed class Parrot : Animal
     private static readonly Point HeadCenter = new(60, 38);
     private static readonly Geometry StandingHead = new EllipseGeometry(new Rect(47.5, 25.5, 25, 25));
     private static readonly Geometry SleepingHead = new EllipseGeometry(new Rect(44.5, 31.5, 25, 25));
+    private static readonly Point SleepingHeadCenter = new(57, 44);
+
+    // The markings are cut to the part of the plumage they are on once, rather than clipped on every frame.
+    private static readonly Geometry Chest = ClipTo(Body, ChestShape);
+    private static readonly Geometry BodyBellyShade = ClipTo(Body, BellyShade);
+    private static readonly Geometry TailTip = ClipTo(Tail, CreateEllipse(new Point(-29, 15), 9, 8));
+    private static readonly Geometry WingLowerBand = ClipTo(Wing, new RectangleGeometry(new Rect(-20, 9, 40, 14)));
+    private static readonly Geometry WingUpperBand = ClipTo(Wing, new RectangleGeometry(new Rect(-20, 4, 40, 6)));
+    private static readonly Geometry WingCoverts = ClipTo(Wing, CreateEllipse(new Point(0, -1), 12, 6));
+    private static readonly Geometry WingShade = ClipTo(Wing, new RectangleGeometry(new Rect(-30, -10, 60, 60)));
+    private static readonly Geometry WingFeathers = ClipStrokeTo(
+        Wing, StreamGeometry.Parse("M-4 26 L1 18 M-9 32 L-3 22"), FeatherPen);
+
+    private static readonly Geometry StandingForehead = ClipTo(
+        StandingHead, CreateEllipse(new Point(HeadCenter.X + 7, HeadCenter.Y - 9), 8, 5));
+
+    private static readonly Geometry SleepingForehead = ClipTo(
+        SleepingHead, CreateEllipse(new Point(SleepingHeadCenter.X + 7, SleepingHeadCenter.Y - 9), 8, 5));
+
     private static readonly Geometry CurledToeRight = CreateCurve(
         new Point(0, 0), new Point(3, 1), new Point(4, 3), new Point(2, 4));
 
@@ -251,7 +270,7 @@ public sealed class Parrot : Animal
                 DrawWing(context, palette, NearShoulder, -4, isFar: false);
             }
 
-            DrawHead(context, palette, new Point(57, 44), 38, EyePose.Closed);
+            DrawHead(context, palette, SleepingHeadCenter, 38, EyePose.Closed);
         }
 
         DrawZzz(context, ZzzPen, new Point(68, 34), phase);
@@ -260,23 +279,15 @@ public sealed class Parrot : Animal
     private static void DrawBody(DrawingContext context, ParrotPalette palette)
     {
         context.DrawGeometry(palette.Plumage, null, Body);
-        using (context.PushGeometryClip(Body))
-        {
-            context.DrawGeometry(palette.Chest, null, ChestShape);
-            context.DrawGeometry(BodyShade, null, BellyShade);
-        }
-
+        context.DrawGeometry(palette.Chest, null, Chest);
+        context.DrawGeometry(BodyShade, null, BodyBellyShade);
         context.DrawGeometry(null, palette.OutlinePen, Body);
     }
 
     private static void DrawTail(DrawingContext context, ParrotPalette palette)
     {
         context.DrawGeometry(palette.Plumage, null, Tail);
-        using (context.PushGeometryClip(Tail))
-        {
-            context.DrawEllipse(palette.TailTip, null, new Point(-29, 15), 9, 8);
-        }
-
+        context.DrawGeometry(palette.TailTip, null, TailTip);
         context.DrawGeometry(null, palette.OutlinePen, Tail);
     }
 
@@ -286,17 +297,13 @@ public sealed class Parrot : Animal
         {
             // The flight feathers, then the bands and the coverts towards the shoulder.
             context.DrawGeometry(palette.FlightFeathers, null, Wing);
-            using (context.PushGeometryClip(Wing))
+            context.DrawGeometry(palette.LowerWingBand, null, WingLowerBand);
+            context.DrawGeometry(palette.UpperWingBand, null, WingUpperBand);
+            context.DrawGeometry(palette.Coverts, null, WingCoverts);
+            context.DrawGeometry(FeatherPen.Brush, null, WingFeathers);
+            if (isFar)
             {
-                context.FillRectangle(palette.LowerWingBand, new Rect(-20, 9, 40, 14));
-                context.FillRectangle(palette.UpperWingBand, new Rect(-20, 4, 40, 6));
-                context.DrawEllipse(palette.Coverts, null, new Point(0, -1), 12, 6);
-                context.DrawLine(FeatherPen, new Point(-4, 26), new Point(1, 18));
-                context.DrawLine(FeatherPen, new Point(-9, 32), new Point(-3, 22));
-                if (isFar)
-                {
-                    context.FillRectangle(FarWingShade, new Rect(-30, -10, 60, 60));
-                }
+                context.DrawGeometry(FarWingShade, null, WingShade);
             }
 
             context.DrawGeometry(null, palette.OutlinePen, Wing);
@@ -307,14 +314,12 @@ public sealed class Parrot : Animal
     {
         using (context.PushTransform(RotateAround(tiltDegrees, center.X, center.Y)))
         {
-            var head = center == HeadCenter ? StandingHead : SleepingHead;
+            var isStanding = center == HeadCenter;
+            var head = isStanding ? StandingHead : SleepingHead;
             context.DrawGeometry(palette.Plumage, null, head);
             if (palette.Forehead != null)
             {
-                using (context.PushGeometryClip(head))
-                {
-                    context.DrawEllipse(palette.Forehead, null, new Point(center.X + 7, center.Y - 9), 8, 5);
-                }
+                context.DrawGeometry(palette.Forehead, null, isStanding ? StandingForehead : SleepingForehead);
             }
 
             context.DrawGeometry(null, palette.OutlinePen, head);

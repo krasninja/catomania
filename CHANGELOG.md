@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - Fix memory growing while Muchi the Cat, the capybara, the frog, Nolu or Sobaka-belobaka is shown, seen on Windows in pause mode ([#3](https://github.com/krasninja/catomania/issues/3)).
+- Smoother animation: the animal moves in step with the display refresh rather than on a timer, which ticked unevenly on Windows.
+- Lower CPU usage: the sleeping animal wakes the process about 15 times per second instead of 60, the window is not moved while the animal stands still, and the animals are drawn with fewer and cheaper operations.
 
 ## [0.4.2]
 

@@ -68,6 +68,8 @@ public sealed class Panda : Animal
     // An open smile with the corners turned up, hanging under the nose.
     private static readonly Geometry HappyMouth = CreateHappyMouth();
 
+    private static readonly Geometry HappyTongue = ClipTo(HappyMouth, CreateEllipse(new Point(70.8, 58.9), 2, 1.3));
+
     // The sleeping cub sits facing the viewer, its head is drawn centered and then tilted.
     private static readonly Point[] SleepingEyeCenters = [new(42.8, 53), new(57.2, 53)];
 
@@ -256,10 +258,7 @@ public sealed class Panda : Animal
     {
         context.DrawLine(FacePen, new Point(70.8, 54.7), new Point(70.8, 55.6));
         context.DrawGeometry(Pupil, null, HappyMouth);
-        using (context.PushGeometryClip(HappyMouth))
-        {
-            context.DrawEllipse(Tongue, null, new Point(70.8, 58.9), 2, 1.3);
-        }
+        context.DrawGeometry(Tongue, null, HappyTongue);
     }
 
     private static Geometry CreateHappyMouth()

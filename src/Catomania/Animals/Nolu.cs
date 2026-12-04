@@ -489,6 +489,9 @@ public sealed class Nolu : Animal
         316.432C477 291.877 462.673 271.971 445 271.971C427.327 271.971 415 291.877 415 316.432Z
         """);
 
+    // The outline of the eye is drawn inside it, like in the artwork: the inner half of the stroke.
+    private static readonly Geometry SideEyeOutline = ClipStrokeTo(SideEye, SideEye, SideEyePen);
+
     private static readonly Geometry SideNose = Parse(
         """
         M501 343.163C501 346.547 506.056 350.6 507.5 350.6C508.944 350.6 513.705 346.547 514
@@ -873,12 +876,8 @@ public sealed class Nolu : Animal
                 }
                 else
                 {
-                    // The outline of the eye is drawn inside it, like in the artwork.
                     context.DrawGeometry(EyeWhite, null, SideEye);
-                    using (context.PushGeometryClip(SideEye))
-                    {
-                        context.DrawGeometry(null, SideEyePen, SideEye);
-                    }
+                    context.DrawGeometry(SideEyePen.Brush, null, SideEyeOutline);
 
                     // The running Nolu looks down at the ground ahead, hunting for mushrooms.
                     Art.DrawEllipse(context, Outline, null, isRunning ? HuntingPupil : SidePupil, 7.59, 7.59);

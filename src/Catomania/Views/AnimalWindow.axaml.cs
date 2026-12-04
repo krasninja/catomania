@@ -346,6 +346,9 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     }
 
     /// <inheritdoc />
+    void IAnimalHost.RequestAnimationFrame(Action<TimeSpan> action) => RequestAnimationFrame(action);
+
+    /// <inheritdoc />
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -813,9 +816,15 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     private void SetCenter(ScreenPoint center)
     {
         var size = ((IAnimalHost)this).SpriteSize;
-        Position = new PixelPoint(
+        var position = new PixelPoint(
             (int)Math.Round(center.X - (size.X / 2)),
             (int)Math.Round(center.Y - (size.Y / 2)));
+
+        // Moving a window goes through the window manager or the compositor, the animal stands still most of the time.
+        if (position != Position)
+        {
+            Position = position;
+        }
     }
 
     private void ReportCursorPosition(PointerEventArgs e)
