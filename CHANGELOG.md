@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Fix memory growing while Muchi the Cat is shown, seen on Windows in pause mode ([#3](https://github.com/krasninja/catomania/issues/3)).
+- Fix memory growing while Muchi the Cat, the capybara, the frog, Nolu or Sobaka-belobaka is shown, seen on Windows in pause mode ([#3](https://github.com/krasninja/catomania/issues/3)).
 
 ## [0.4.2]
 

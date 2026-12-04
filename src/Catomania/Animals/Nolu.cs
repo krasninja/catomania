@@ -15,6 +15,7 @@ public sealed class Nolu : Animal
 {
     // Nolu is drawn in the coordinates of its 609 x 721 front view artwork, the feet stand on the ground.
     // The artwork is scaled down, so the antlers stay in the design space at the top of a hop.
+    // Draw through Art inside of a pose.
     private const double ArtScale = DesignSize / 1000;
     private const double ArtCenterX = 304.6;
     private const double ArtGroundY = 714;
@@ -53,6 +54,8 @@ public sealed class Nolu : Animal
     private static readonly Matrix ArtToDesign = Matrix.CreateScale(ArtScale, ArtScale)
         * Matrix.CreateTranslation((DesignSize / 2) - (ArtCenterX * ArtScale), GroundY - (ArtGroundY * ArtScale));
 
+    private static readonly ArtSpace Art = new(ArtScale);
+
     private static readonly IBrush Antler = new SolidColorBrush(Color.FromUInt32(0xFF473636));
     private static readonly IBrush EyeWhite = new SolidColorBrush(Color.FromUInt32(0xFFD9D9D9));
     private static readonly IBrush MushroomRed = new SolidColorBrush(Color.FromUInt32(0xFFA32222));
@@ -61,13 +64,13 @@ public sealed class Nolu : Animal
     private static readonly IBrush ShadowBrush = new SolidColorBrush(Color.FromUInt32(0x28000000));
 
     // Drawn over the fill like in the artwork, so half of the stroke covers the edge of the shape.
-    private static readonly IPen OutlinePen = new Pen(Outline, 12, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen FacePatchPen = new Pen(Outline, 10, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen EyePen = new Pen(Outline, 7, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen MouthPen = new Pen(Outline, 5, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen TonguePen = new Pen(Outline, 4, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen PupilPen = new Pen(Outline, 2);
-    private static readonly IPen SideEyePen = new Pen(Outline, 14);
+    private static readonly IPen OutlinePen = Art.CreatePen(Outline, 12, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen FacePatchPen = Art.CreatePen(Outline, 10, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen EyePen = Art.CreatePen(Outline, 7, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen MouthPen = Art.CreatePen(Outline, 5, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen TonguePen = Art.CreatePen(Outline, 4, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen PupilPen = Art.CreatePen(Outline, 2);
+    private static readonly IPen SideEyePen = Art.CreatePen(Outline, 14);
     private static readonly IPen ZzzPen = new Pen(
         new SolidColorBrush(Color.FromUInt32(0xFFC9D6E3)), 1.8, null, PenLineCap.Round, PenLineJoin.Round);
 
@@ -675,19 +678,19 @@ public sealed class Nolu : Animal
             DrawShadow(context, ShadowBrush, state, DesignSize / 2, 23, 5);
         }
 
-        using (context.PushTransform(ArtToDesign))
+        using (Art.PushPose(context, ArtToDesign))
         {
             // The legs dangle and swing when Nolu is picked up.
             var dangle = isDragged
                 ? Matrix.CreateTranslation(Math.Sin(state.Phase) * 8, 18)
                 : Matrix.Identity;
-            using (context.PushTransform(dangle))
+            using (Art.Push(context, dangle))
             {
                 DrawOutlined(context, _skinBrush, LeftLeg);
                 DrawOutlined(context, _skinBrush, RightLeg);
             }
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, breathe)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, breathe)))
             {
                 DrawOutlined(context, Antler, LeftHorn);
                 DrawOutlined(context, Antler, RightHorn);
@@ -730,19 +733,19 @@ public sealed class Nolu : Animal
     private void DrawMushroom(DrawingContext context, double trickProgress)
     {
         var nibble = Math.Abs(Math.Sin(Math.Clamp(trickProgress / 0.5, 0, 1) * Math.PI * Nibbles)) * NibbleHeight;
-        using (context.PushTransform(Matrix.CreateTranslation(0, -nibble)))
+        using (Art.Push(context, Matrix.CreateTranslation(0, -nibble)))
         {
             var stem = Matrix.CreateRotation(MushroomStemAngle * Math.PI / 180)
                 * Matrix.CreateTranslation(MushroomStemCorner.X, MushroomStemCorner.Y);
-            using (context.PushTransform(stem))
+            using (Art.Push(context, stem))
             {
-                context.DrawRectangle(EyeWhite, OutlinePen, new Rect(0, 0, 55, 103), 27.5, 27.5);
+                Art.DrawRectangle(context, EyeWhite, OutlinePen, new Rect(0, 0, 55, 103), 27.5, 27.5);
             }
 
             DrawOutlined(context, MushroomRed, MushroomCap);
             foreach (var spot in MushroomSpots)
             {
-                context.DrawEllipse(EyeWhite, null, spot, 13, 13);
+                Art.DrawEllipse(context, EyeWhite, null, spot, 13, 13);
             }
 
             DrawOutlined(context, _skinBrush, EatingRightArm);
@@ -768,8 +771,8 @@ public sealed class Nolu : Animal
         {
             for (var i = 0; i < EyeCenters.Length; i++)
             {
-                context.DrawEllipse(EyeWhite, EyePen, EyeCenters[i], EyeRadius, EyeRadius);
-                context.DrawEllipse(Outline, PupilPen, GetPupilCenter(face, i, state), PupilRadius, PupilRadius);
+                Art.DrawEllipse(context, EyeWhite, EyePen, EyeCenters[i], EyeRadius, EyeRadius);
+                Art.DrawEllipse(context, Outline, PupilPen, GetPupilCenter(face, i, state), PupilRadius, PupilRadius);
             }
         }
 
@@ -781,7 +784,7 @@ public sealed class Nolu : Animal
                 context.DrawGeometry(null, MouthPen, CuteMouth);
                 break;
             case Face.Startled:
-                context.DrawEllipse(Outline, null, new Point(ArtCenterX, 362), 9, 11);
+                Art.DrawEllipse(context, Outline, null, new Point(ArtCenterX, 362), 9, 11);
                 break;
             default:
                 context.DrawGeometry(Outline, null, Mouth);
@@ -831,7 +834,7 @@ public sealed class Nolu : Animal
     {
         foreach (var dot in dots)
         {
-            context.DrawEllipse(Outline, null, dot, DotRadius, DotRadius);
+            Art.DrawEllipse(context, Outline, null, dot, DotRadius, DotRadius);
         }
     }
 
@@ -850,12 +853,12 @@ public sealed class Nolu : Animal
         var lean = isRunning ? RunLean : 0;
 
         DrawShadow(context, ShadowBrush, state, DesignSize / 2, 24, 5);
-        using (context.PushTransform(AroundPoint(Feet, Matrix.CreateRotation(lean * Math.PI / 180)) * ArtToDesign))
+        using (Art.PushPose(context, AroundPoint(Feet, Matrix.CreateRotation(lean * Math.PI / 180)) * ArtToDesign))
         {
             DrawLeg(context, HindLeg, phase + Math.PI, gait);
             DrawLeg(context, ForeLeg, phase, gait);
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, bob)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, bob)))
             {
                 DrawOutlined(context, Antler, FarHorn);
                 DrawRotated(context, TailBase, Math.Sin(phase * 2) * TailWag, () => DrawOutlined(context, _furBrush, Tail));
@@ -878,11 +881,11 @@ public sealed class Nolu : Animal
                     }
 
                     // The running Nolu looks down at the ground ahead, hunting for mushrooms.
-                    context.DrawEllipse(Outline, null, isRunning ? HuntingPupil : SidePupil, 7.59, 7.59);
+                    Art.DrawEllipse(context, Outline, null, isRunning ? HuntingPupil : SidePupil, 7.59, 7.59);
                 }
 
                 context.DrawGeometry(Outline, null, SideNose);
-                context.DrawEllipse(Outline, null, SideDot, 4.93, 4.93);
+                Art.DrawEllipse(context, Outline, null, SideDot, 4.93, 4.93);
             }
         }
     }
@@ -890,7 +893,7 @@ public sealed class Nolu : Animal
     private void DrawLeg(DrawingContext context, Geometry leg, double phase, Gait gait)
     {
         var (offsetX, lift) = GetFootOffset(phase, gait);
-        using (context.PushTransform(Matrix.CreateTranslation(offsetX, -lift)))
+        using (Art.Push(context, Matrix.CreateTranslation(offsetX, -lift)))
         {
             DrawOutlined(context, _skinBrush, leg);
         }
@@ -901,11 +904,11 @@ public sealed class Nolu : Animal
         var breathe = Math.Sin(phase) * 4;
 
         context.DrawEllipse(ShadowBrush, null, new Point(DesignSize / 2, ShadowY), 24, 5);
-        using (context.PushTransform(ArtToDesign))
+        using (Art.PushPose(context, ArtToDesign))
         {
-            using (context.PushTransform(Matrix.CreateTranslation(0, breathe)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, breathe)))
             {
-                using (context.PushTransform(Matrix.CreateTranslation(0, SleepingDrop)))
+                using (Art.Push(context, Matrix.CreateTranslation(0, SleepingDrop)))
                 {
                     DrawOutlined(context, Antler, LeftHorn);
                     DrawOutlined(context, Antler, RightHorn);
@@ -921,7 +924,7 @@ public sealed class Nolu : Animal
             DrawOutlined(context, _skinBrush, SleepingRightFoot);
             DrawOutlined(context, _skinBrush, SleepingLeftFoot);
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, breathe)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, breathe)))
             {
                 DrawOutlined(context, _skinBrush, SleepingFacePatch, FacePatchPen);
                 context.DrawGeometry(null, EyePen, SleepingEyes);
@@ -936,7 +939,7 @@ public sealed class Nolu : Animal
 
     private void DrawRotated(DrawingContext context, Point pivot, double angle, Action draw)
     {
-        using (context.PushTransform(AroundPoint(pivot, Matrix.CreateRotation(angle * Math.PI / 180))))
+        using (Art.Push(context, AroundPoint(pivot, Matrix.CreateRotation(angle * Math.PI / 180))))
         {
             draw();
         }
@@ -952,5 +955,5 @@ public sealed class Nolu : Animal
     private void DrawOutlined(DrawingContext context, IBrush fill, Geometry geometry, IPen pen) =>
         context.DrawGeometry(fill, pen, geometry);
 
-    private static Geometry Parse(string pathData) => StreamGeometry.Parse(pathData);
+    private static Geometry Parse(string pathData) => Art.Parse(pathData);
 }

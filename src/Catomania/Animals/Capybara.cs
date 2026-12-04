@@ -14,6 +14,7 @@ public sealed class Capybara : Animal
 {
     // The capybara is drawn in the coordinates of its 800 x 800 artwork, the feet stand on the ground.
     // The artwork is scaled down a little, so the sprout stays in the design space at the top of a hop.
+    // Draw through Art inside of a pose.
     private const double ArtScale = DesignSize / 870;
     private const double ArtCenterX = 400;
     private const double ArtGroundY = 684;
@@ -76,6 +77,8 @@ public sealed class Capybara : Animal
     private static readonly Matrix ArtToDesign = Matrix.CreateScale(ArtScale, ArtScale)
         * Matrix.CreateTranslation((DesignSize / 2) - (ArtCenterX * ArtScale), GroundY - (ArtGroundY * ArtScale));
 
+    private static readonly ArtSpace Art = new(ArtScale);
+
     private static readonly IBrush Fur = new SolidColorBrush(FurColor);
     private static readonly IBrush FurDark = new SolidColorBrush(Color.FromUInt32(0xFFBB7D51));
     private static readonly IBrush Leaf = new SolidColorBrush(Color.FromUInt32(0xFFBDE28F));
@@ -87,9 +90,9 @@ public sealed class Capybara : Animal
     private static readonly IBrush ShadowBrush = new SolidColorBrush(Color.FromUInt32(0x28000000));
 
     // Drawn under the fill, so only the outer half of the stroke is visible.
-    private static readonly IPen OutlinePen = new Pen(Outline, 24, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen FacePen = new Pen(Outline, 12, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen HappyEyePen = new Pen(Outline, 18, null, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen OutlinePen = Art.CreatePen(Outline, 24, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen FacePen = Art.CreatePen(Outline, 12, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen HappyEyePen = Art.CreatePen(Outline, 18, PenLineCap.Round, PenLineJoin.Round);
     private static readonly IPen ZzzPen = new Pen(
         new SolidColorBrush(Color.FromUInt32(0xFFC9D6E3)), 1.8, null, PenLineCap.Round, PenLineJoin.Round);
 
@@ -629,13 +632,13 @@ public sealed class Capybara : Animal
             DrawShadow(context, ShadowBrush, state, DesignSize / 2, 29, 5);
         }
 
-        using (context.PushTransform(ArtToDesign))
+        using (Art.PushPose(context, ArtToDesign))
         {
             // The feet dangle and swing when the capybara is picked up.
             var dangle = isDragged
                 ? Matrix.CreateTranslation(Math.Sin(state.Phase) * 8, 18)
                 : Matrix.Identity;
-            using (context.PushTransform(dangle))
+            using (Art.Push(context, dangle))
             {
                 DrawOutlined(context, FurDark, isPosing ? SplayedLeftFoot : LeftFoot);
                 DrawOutlined(context, FurDark, isPosing ? SplayedRightFoot : RightFoot);
@@ -643,7 +646,7 @@ public sealed class Capybara : Animal
 
             // The hind feet stay planted while the body twirls the booty.
             var (twirl, bob) = GetTwirl(state);
-            using var bodyTransform = context.PushTransform(AroundTwirlPivot(Matrix.CreateRotation(
+            using var bodyTransform = Art.Push(context, AroundTwirlPivot(Matrix.CreateRotation(
                 twirl * TwirlAngle * Math.PI / 180)));
             DrawOutlined(context, Fur, Body);
 
@@ -656,7 +659,7 @@ public sealed class Capybara : Animal
             };
             var headTransform = AroundTwirlPivot(Matrix.CreateRotation(-twirl * TwirlHeadTilt * Math.PI / 180))
                 * Matrix.CreateTranslation(headShift.X, headShift.Y + breathe - (bob * TwirlHeadBob));
-            using (context.PushTransform(headTransform))
+            using (Art.Push(context, headTransform))
             {
                 DrawHead(context, face);
             }
@@ -672,7 +675,7 @@ public sealed class Capybara : Animal
                     DrawWatermelon(context, state.TrickProgress);
                     break;
                 default:
-                    using (context.PushTransform(dangle))
+                    using (Art.Push(context, dangle))
                     {
                         DrawOutlined(context, FurDark, FrontLeftFoot);
                         DrawOutlined(context, FurDark, FrontRightFoot);
@@ -706,21 +709,21 @@ public sealed class Capybara : Animal
     {
         DrawOutlined(context, Leaf, Sprout);
         DrawOutlined(context, Fur, Head);
-        context.DrawEllipse(Cheek, null, new Point(257, 323), 39, 30);
-        context.DrawEllipse(Cheek, null, new Point(551, 323), 39, 30);
+        Art.DrawEllipse(context, Cheek, null, new Point(257, 323), 39, 30);
+        Art.DrawEllipse(context, Cheek, null, new Point(551, 323), 39, 30);
         context.DrawGeometry(FurDark, null, NosePatch);
 
         // The nose and the mouth move up as the capybara lifts its chin, the watermelon hides the mouth.
         var isRaised = face is Face.Happy or Face.Cute or Face.Eat or Face.Startled;
         if (face != Face.Eat)
         {
-            using (context.PushTransform(Matrix.CreateTranslation(0, isRaised ? -RaisedMouthShift : 0)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, isRaised ? -RaisedMouthShift : 0)))
             {
                 context.DrawGeometry(null, FacePen, Mouth);
             }
         }
 
-        using (context.PushTransform(Matrix.CreateTranslation(0, isRaised ? -RaisedNostrilsShift : 0)))
+        using (Art.Push(context, Matrix.CreateTranslation(0, isRaised ? -RaisedNostrilsShift : 0)))
         {
             context.DrawGeometry(Outline, null, Nostrils);
         }
@@ -759,7 +762,7 @@ public sealed class Capybara : Animal
     private static void DrawWatermelon(DrawingContext context, double trickProgress)
     {
         var munch = Math.Abs(Math.Sin(Math.Clamp(trickProgress / 0.5, 0, 1) * Math.PI * 6)) * 10;
-        using (context.PushTransform(Matrix.CreateTranslation(0, -munch)))
+        using (Art.Push(context, Matrix.CreateTranslation(0, -munch)))
         {
             DrawOutlined(context, MelonRindBrush, MelonRind);
             context.DrawGeometry(MelonWhiteBrush, null, MelonWhite);
@@ -771,7 +774,7 @@ public sealed class Capybara : Animal
     }
 
     private static void DrawClosedEye(DrawingContext context, Point center) =>
-        context.DrawRectangle(Outline, null, new Rect(center.X - 33, center.Y - 12.145, 66, 24), 12, 12);
+        Art.DrawRectangle(context, Outline, null, new Rect(center.X - 33, center.Y - 12.145, 66, 24), 12, 12);
 
     // The highlight is on the side the capybara looks to: 1 is ahead, 0 is towards the nose.
     private static void DrawEyes(DrawingContext context, Point[] centers, int look)
@@ -780,9 +783,9 @@ public sealed class Capybara : Animal
         {
             var center = centers[i];
             var side = look > 0 || i == 0 ? 1 : -1;
-            context.DrawEllipse(Outline, null, center, 23, 23);
-            context.DrawEllipse(
-                Brushes.White, null, new Point(center.X + (7.077 * side), center.Y - 8.846), 4.718, 4.718);
+            Art.DrawEllipse(context, Outline, null, center, 23, 23);
+            Art.DrawEllipse(
+                context, Brushes.White, null, new Point(center.X + (7.077 * side), center.Y - 8.846), 4.718, 4.718);
         }
     }
 
@@ -793,11 +796,11 @@ public sealed class Capybara : Animal
         {
             var center = CuteEyeCenters[i];
             var side = i == 0 ? look : -look;
-            context.DrawEllipse(Outline, null, center, 34, 34);
-            context.DrawEllipse(
-                Brushes.White, null, new Point(center.X + (10.462 * side), center.Y - 13.077), 6.975, 6.975);
-            context.DrawEllipse(
-                Brushes.White, null, new Point(center.X - (12.565 * side), center.Y - 1.478), 13.304, 13.304);
+            Art.DrawEllipse(context, Outline, null, center, 34, 34);
+            Art.DrawEllipse(
+                context, Brushes.White, null, new Point(center.X + (10.462 * side), center.Y - 13.077), 6.975, 6.975);
+            Art.DrawEllipse(
+                context, Brushes.White, null, new Point(center.X - (12.565 * side), center.Y - 1.478), 13.304, 13.304);
         }
     }
 
@@ -814,12 +817,12 @@ public sealed class Capybara : Animal
         var bob = isRunning ? -(1 - Math.Cos(midStance)) * 10 : Math.Cos(midStance) * 6;
 
         DrawShadow(context, ShadowBrush, state, DesignSize / 2, 35, 5);
-        using (context.PushTransform(Matrix.CreateTranslation(SideViewShiftX, 0) * ArtToDesign))
+        using (Art.PushPose(context, Matrix.CreateTranslation(SideViewShiftX, 0) * ArtToDesign))
         {
             DrawLeg(context, FarHindLeg, phase + Math.PI, gait);
             DrawLeg(context, FarFrontLeg, phase, gait);
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, bob)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, bob)))
             {
                 DrawOutlined(context, Fur, SideBody);
             }
@@ -827,7 +830,7 @@ public sealed class Capybara : Animal
             DrawLeg(context, NearHindLeg, phase, gait);
             DrawLeg(context, NearFrontLeg, phase + Math.PI, gait);
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, bob * 0.7)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, bob * 0.7)))
             {
                 if (isRunning)
                 {
@@ -844,7 +847,7 @@ public sealed class Capybara : Animal
     private static void DrawLeg(DrawingContext context, Geometry leg, double phase, Gait gait)
     {
         var (offsetX, lift) = GetFootOffset(phase, gait);
-        using (context.PushTransform(Matrix.CreateTranslation(offsetX, -lift)))
+        using (Art.Push(context, Matrix.CreateTranslation(offsetX, -lift)))
         {
             DrawOutlined(context, FurDark, leg);
         }
@@ -856,8 +859,8 @@ public sealed class Capybara : Animal
         context.DrawGeometry(FurDark, null, SideFarEarInner);
         context.DrawGeometry(Outline, null, SideFarEarRim);
         DrawOutlined(context, Fur, SideHead);
-        context.DrawEllipse(Cheek, null, new Point(450, 368), 39, 30);
-        context.DrawEllipse(Cheek, null, new Point(699, 368), 39, 30);
+        Art.DrawEllipse(context, Cheek, null, new Point(450, 368), 39, 30);
+        Art.DrawEllipse(context, Cheek, null, new Point(699, 368), 39, 30);
         if (isBlinking)
         {
             foreach (var center in SideEyeCenters)
@@ -880,9 +883,9 @@ public sealed class Capybara : Animal
     // The running capybara stretches its head forward and down, the same as the sleeping one.
     private static void DrawRunningHead(DrawingContext context, bool isBlinking)
     {
-        using (context.PushTransform(Matrix.CreateTranslation(RunningHeadShift.X, RunningHeadShift.Y)))
+        using (Art.Push(context, Matrix.CreateTranslation(RunningHeadShift.X, RunningHeadShift.Y)))
         {
-            using (context.PushTransform(Matrix.CreateTranslation(RunningSproutShift.X, RunningSproutShift.Y)))
+            using (Art.Push(context, Matrix.CreateTranslation(RunningSproutShift.X, RunningSproutShift.Y)))
             {
                 DrawOutlined(context, Leaf, SleepingSprout);
             }
@@ -891,9 +894,9 @@ public sealed class Capybara : Animal
             context.DrawGeometry(Outline, null, SleepingFarEarRim);
             DrawOutlined(context, Fur, SleepingHead);
             DrawRotated(context, new Point(441.661, 407.446), () =>
-                context.DrawEllipse(Cheek, null, default, 39, 30));
+                Art.DrawEllipse(context, Cheek, null, default, 39, 30));
             DrawRotated(context, new Point(682.176, 471.892), () =>
-                context.DrawEllipse(Cheek, null, default, 39, 30));
+                Art.DrawEllipse(context, Cheek, null, default, 39, 30));
             DrawRunningEye(context, RunningEyeCenters[1], isBlinking);
             context.DrawGeometry(FurDark, null, SleepingNosePatch);
             context.DrawGeometry(null, FacePen, SleepingMouth);
@@ -909,12 +912,12 @@ public sealed class Capybara : Animal
         if (isBlinking)
         {
             DrawRotated(context, center, () =>
-                context.DrawRectangle(Outline, null, new Rect(-33, -12, 66, 24), 12, 12));
+                Art.DrawRectangle(context, Outline, null, new Rect(-33, -12, 66, 24), 12, 12));
             return;
         }
 
-        context.DrawEllipse(Outline, null, center, 23, 23);
-        context.DrawEllipse(Brushes.White, null, new Point(center.X - 4.546, center.Y - 10.376), 4.718, 4.718);
+        Art.DrawEllipse(context, Outline, null, center, 23, 23);
+        Art.DrawEllipse(context, Brushes.White, null, new Point(center.X - 4.546, center.Y - 10.376), 4.718, 4.718);
     }
 
     private static void DrawSleeping(DrawingContext context, double phase)
@@ -922,7 +925,7 @@ public sealed class Capybara : Animal
         var breathe = Math.Sin(phase);
 
         context.DrawEllipse(ShadowBrush, null, new Point(DesignSize / 2, ShadowY), 36, 5);
-        using (context.PushTransform(Matrix.CreateTranslation(SleepingShiftX, 0) * ArtToDesign))
+        using (Art.PushPose(context, Matrix.CreateTranslation(SleepingShiftX, 0) * ArtToDesign))
         {
             DrawOutlined(context, FurDark, SleepingFarPaw);
 
@@ -930,7 +933,7 @@ public sealed class Capybara : Animal
             var breath = Matrix.CreateTranslation(0, -ArtGroundY)
                 * Matrix.CreateScale(1, 1 + (breathe * 0.025))
                 * Matrix.CreateTranslation(0, ArtGroundY);
-            using (context.PushTransform(breath))
+            using (Art.Push(context, breath))
             {
                 DrawOutlined(context, Fur, SleepingBody);
             }
@@ -938,25 +941,25 @@ public sealed class Capybara : Animal
             DrawOutlined(context, FurDark, SleepingNearPaw);
             DrawOutlined(context, FurDark, SleepingHindLeg);
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, breathe * 3)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, breathe * 3)))
             {
                 DrawOutlined(context, Leaf, SleepingSprout);
                 context.DrawGeometry(FurDark, null, SleepingFarEarInner);
                 context.DrawGeometry(Outline, null, SleepingFarEarRim);
                 DrawOutlined(context, Fur, SleepingHead);
                 DrawRotated(context, new Point(412.683, 399.682), () =>
-                    context.DrawEllipse(Cheek, null, default, 39, 30));
+                    Art.DrawEllipse(context, Cheek, null, default, 39, 30));
                 DrawRotated(context, new Point(682.176, 471.892), () =>
-                    context.DrawEllipse(Cheek, null, default, 39, 30));
+                    Art.DrawEllipse(context, Cheek, null, default, 39, 30));
                 DrawRotated(context, new Point(653.211, 392.723), () =>
-                    context.DrawRectangle(Outline, null, new Rect(0, 0, 66, 24), 12, 12));
+                    Art.DrawRectangle(context, Outline, null, new Rect(0, 0, 66, 24), 12, 12));
                 context.DrawGeometry(FurDark, null, SleepingNosePatch);
                 context.DrawGeometry(null, FacePen, SleepingMouth);
                 context.DrawGeometry(Outline, null, SleepingNostrils);
                 context.DrawGeometry(FurDark, null, SleepingNearEarInner);
                 context.DrawGeometry(Outline, null, SleepingNearEarRim);
                 DrawRotated(context, new Point(436.247, 335.723), () =>
-                    context.DrawRectangle(Outline, null, new Rect(0, 0, 66, 24), 12, 12));
+                    Art.DrawRectangle(context, Outline, null, new Rect(0, 0, 66, 24), 12, 12));
             }
         }
 
@@ -967,7 +970,7 @@ public sealed class Capybara : Animal
     private static void DrawRotated(DrawingContext context, Point origin, Action draw)
     {
         var rotation = Matrix.CreateRotation(15 * Math.PI / 180) * Matrix.CreateTranslation(origin.X, origin.Y);
-        using (context.PushTransform(rotation))
+        using (Art.Push(context, rotation))
         {
             draw();
         }
@@ -979,7 +982,7 @@ public sealed class Capybara : Animal
         context.DrawGeometry(fill, null, geometry);
     }
 
-    private static Geometry Parse(string pathData) => StreamGeometry.Parse(pathData);
+    private static Geometry Parse(string pathData) => Art.Parse(pathData);
 
     /// <summary>
     /// A note of the capybara song.

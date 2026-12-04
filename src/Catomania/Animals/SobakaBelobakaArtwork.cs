@@ -15,6 +15,17 @@ namespace Catomania.Animals;
 internal static class SobakaBelobakaArtwork
 {
     /// <summary>
+    /// Scale from the art coordinates to the design space. The artwork is scaled down, so the sitting dog still fits
+    /// into the design space at the top of a hop.
+    /// </summary>
+    internal const double ArtScale = Animal.DesignSize / 850;
+
+    /// <summary>
+    /// Gets the coordinates of the artwork, draw through it inside of a pose.
+    /// </summary>
+    internal static ArtSpace Art { get; } = new(ArtScale);
+
+    /// <summary>
     /// Color of the white fur.
     /// </summary>
     internal static readonly Color FurColor = Color.FromUInt32(0xFFFEFCF7);
@@ -32,7 +43,7 @@ internal static class SobakaBelobakaArtwork
     private static readonly IBrush EyeShine = new SolidColorBrush(Color.FromUInt32(0xFFFEFAF4));
     private static readonly IBrush Cheek = new SolidColorBrush(Color.FromUInt32(0xFFFFE4E1));
     private static readonly IBrush Tongue = new SolidColorBrush(Color.FromUInt32(0xFFF4A2AA));
-    private static readonly IPen OutlinePen = new Pen(Ink, 24, null, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen OutlinePen = Art.CreatePen(Ink, 24, PenLineCap.Round, PenLineJoin.Round);
 
     /// <summary>
     /// Gets the tail of the sitting dog.
@@ -1847,12 +1858,12 @@ internal static class SobakaBelobakaArtwork
     }
 
     // SVG fills the shapes with the nonzero rule, the path data of Avalonia is even-odd unless it starts with F1.
-    private static Layer Fill(IBrush brush, string pathData) => new(StreamGeometry.Parse("F1" + pathData), brush, null);
+    private static Layer Fill(IBrush brush, string pathData) => new(Art.Parse("F1" + pathData), brush, null);
 
-    private static Layer Outline(string pathData) => new(StreamGeometry.Parse(pathData), null, OutlinePen);
+    private static Layer Outline(string pathData) => new(Art.Parse(pathData), null, OutlinePen);
 
     private static Layer Line(double width, string pathData) => new(
-        StreamGeometry.Parse(pathData), null, new Pen(Ink, width, null, PenLineCap.Round, PenLineJoin.Round));
+        Art.Parse(pathData), null, Art.CreatePen(Ink, width, PenLineCap.Round, PenLineJoin.Round));
 
     /// <summary>
     /// A shape of the artwork, filled or stroked.

@@ -13,6 +13,7 @@ namespace Catomania.Animals;
 public sealed class Frog : Animal
 {
     // The frog is drawn in the coordinates of its 800 x 800 artwork, the toes stand on the ground.
+    // Draw through Art inside of a pose.
     private const double ArtScale = DesignSize / 800;
     private const double ArtGroundY = 634;
 
@@ -35,6 +36,8 @@ public sealed class Frog : Animal
     private static readonly Matrix ArtToDesign = Matrix.CreateScale(ArtScale, ArtScale)
         * Matrix.CreateTranslation(0, GroundY - (ArtGroundY * ArtScale));
 
+    private static readonly ArtSpace Art = new(ArtScale);
+
     private static readonly IBrush Skin = new SolidColorBrush(SkinColor);
     private static readonly IBrush Belly = new SolidColorBrush(Color.FromUInt32(0xFFF5F2CE));
     private static readonly IBrush Cheek = new SolidColorBrush(Color.FromUInt32(0xFFF5CAC1));
@@ -45,11 +48,11 @@ public sealed class Frog : Animal
     private static readonly IBrush ShadowBrush = new SolidColorBrush(Color.FromUInt32(0x28000000));
 
     // Drawn under the fill, so only the outer half of the stroke is visible.
-    private static readonly IPen OutlinePen = new Pen(Outline, 24, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen FacePen = new Pen(Outline, 12, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen MouthRimPen = new Pen(Skin, 7);
-    private static readonly IPen FlyOutlinePen = new Pen(Outline, 8, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen FlyFacePen = new Pen(Outline, 4, null, PenLineCap.Round);
+    private static readonly IPen OutlinePen = Art.CreatePen(Outline, 24, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen FacePen = Art.CreatePen(Outline, 12, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen MouthRimPen = Art.CreatePen(Skin, 7);
+    private static readonly IPen FlyOutlinePen = Art.CreatePen(Outline, 8, PenLineCap.Round, PenLineJoin.Round);
+    private static readonly IPen FlyFacePen = Art.CreatePen(Outline, 4, PenLineCap.Round);
     private static readonly IPen ZzzPen = new Pen(
         new SolidColorBrush(Color.FromUInt32(0xFFC9D6E3)), 1.8, null, PenLineCap.Round, PenLineJoin.Round);
 
@@ -308,7 +311,7 @@ public sealed class Frog : Animal
             DrawShadow(context, ShadowBrush, state, (DesignSize / 2) + pose.OffsetX, 31 * shrink, 5 * shrink);
         }
 
-        using (context.PushTransform(ArtToDesign * Matrix.CreateTranslation(pose.OffsetX, -pose.Lift)))
+        using (Art.PushPose(context, ArtToDesign * Matrix.CreateTranslation(pose.OffsetX, -pose.Lift)))
         {
             DrawSitting(context, pose, GetFace(state), state);
         }
@@ -377,7 +380,7 @@ public sealed class Frog : Animal
         DrawOutlined(context, Skin, LeftBackLeg);
         DrawOutlined(context, Skin, RightBackLeg);
 
-        using (context.PushTransform(Matrix.CreateTranslation(0, (pose.Breathe * 0.5) - rise)))
+        using (Art.Push(context, Matrix.CreateTranslation(0, (pose.Breathe * 0.5) - rise)))
         {
             DrawOutlined(context, Skin, Body);
             context.DrawGeometry(Belly, null, BellyPatch);
@@ -392,18 +395,18 @@ public sealed class Frog : Animal
         {
             // The front legs are tucked up under the body in the air, they dangle when the frog is dragged.
             var tuck = pose.Stretch * 66;
-            using (context.PushTransform(Matrix.CreateTranslation(-5 * pose.Stretch, -rise - tuck)))
+            using (Art.Push(context, Matrix.CreateTranslation(-5 * pose.Stretch, -rise - tuck)))
             {
                 DrawOutlined(context, Skin, LeftFrontLeg);
             }
 
-            using (context.PushTransform(Matrix.CreateTranslation(5 * pose.Stretch, -rise - tuck)))
+            using (Art.Push(context, Matrix.CreateTranslation(5 * pose.Stretch, -rise - tuck)))
             {
                 DrawOutlined(context, Skin, RightFrontLeg);
             }
         }
 
-        using (context.PushTransform(Matrix.CreateTranslation(0, pose.Breathe - rise)))
+        using (Art.Push(context, Matrix.CreateTranslation(0, pose.Breathe - rise)))
         {
             DrawHead(context, face, state);
         }
@@ -412,8 +415,8 @@ public sealed class Frog : Animal
     private static void DrawHead(DrawingContext context, Face face, AnimalRenderState state)
     {
         DrawOutlined(context, Skin, Head);
-        context.DrawEllipse(Cheek, null, new Point(247, 287), 39, 30);
-        context.DrawEllipse(Cheek, null, new Point(553, 287), 39, 30);
+        Art.DrawEllipse(context, Cheek, null, new Point(247, 287), 39, 30);
+        Art.DrawEllipse(context, Cheek, null, new Point(553, 287), 39, 30);
 
         switch (face)
         {
@@ -439,7 +442,7 @@ public sealed class Frog : Animal
                 break;
             case Face.Startled:
                 DrawEyes(context, state, true);
-                context.DrawEllipse(Outline, null, new Point(400, 272), 17, 21);
+                Art.DrawEllipse(context, Outline, null, new Point(400, 272), 17, 21);
                 break;
             case Face.LookAhead:
                 DrawEyes(context, state, false, true);
@@ -461,11 +464,12 @@ public sealed class Frog : Animal
         for (var i = 0; i < EyeCenters.Length; i++)
         {
             var center = EyeCenters[i];
-            context.DrawEllipse(Outline, null, center, 46, 46);
-            context.DrawEllipse(Brushes.White, null, GetEyeHighlightCenter(center, i, state, isAhead), 9.4, 9.4);
+            Art.DrawEllipse(context, Outline, null, center, 46, 46);
+            Art.DrawEllipse(context, Brushes.White, null, GetEyeHighlightCenter(center, i, state, isAhead), 9.4, 9.4);
             if (isSparkling)
             {
-                context.DrawEllipse(Brushes.White, null, new Point(center.X + (i == 0 ? -17 : 17), center.Y - 2), 18, 18);
+                Art.DrawEllipse(
+                    context, Brushes.White, null, new Point(center.X + (i == 0 ? -17 : 17), center.Y - 2), 18, 18);
             }
         }
     }
@@ -476,7 +480,7 @@ public sealed class Frog : Animal
         {
             var center = EyeCenters[i];
             context.DrawGeometry(Outline, null, FocusedEyes[i]);
-            context.DrawEllipse(Brushes.White, null, GetEyeHighlightCenter(center, i, state, true), 9.4, 9.4);
+            Art.DrawEllipse(context, Brushes.White, null, GetEyeHighlightCenter(center, i, state, true), 9.4, 9.4);
         }
     }
 
@@ -513,7 +517,7 @@ public sealed class Frog : Animal
             : progress < 0.6 ? 1
             : 1 - ((progress - 0.6) / 0.4);
 
-        context.DrawEllipse(Outline, MouthRimPen, EatingMouthCenter, 24.5, 24.5);
+        Art.DrawEllipse(context, Outline, MouthRimPen, EatingMouthCenter, 24.5, 24.5);
         context.DrawGeometry(null, FacePen, EatingMouthCrease);
         if (reach <= 0)
         {
@@ -523,7 +527,7 @@ public sealed class Frog : Animal
         var extend = Matrix.CreateTranslation(-EatingMouthCenter.X, -EatingMouthCenter.Y)
             * Matrix.CreateScale(reach, reach)
             * Matrix.CreateTranslation(EatingMouthCenter.X, EatingMouthCenter.Y);
-        using (context.PushTransform(extend))
+        using (Art.Push(context, extend))
         {
             context.DrawGeometry(Tongue, null, TongueShape);
             DrawFly(context);
@@ -535,9 +539,9 @@ public sealed class Frog : Animal
         DrawRotatedEllipse(context, new Point(719.939, 172.537), 21.6235, 16.2176, -45);
         DrawOutlined(context, FlyWing, FlyBackWing, FlyOutlinePen);
         DrawOutlined(context, FlyWingLight, FlyFrontWing, FlyOutlinePen);
-        context.DrawEllipse(Outline, null, new Point(697.368, 193.416), 23.279, 23.279);
-        context.DrawEllipse(Brushes.White, FlyFacePen, new Point(703.857, 182.009), 12.15, 12.15);
-        context.DrawEllipse(Brushes.White, FlyFacePen, new Point(684.428, 199.852), 12.15, 12.15);
+        Art.DrawEllipse(context, Outline, null, new Point(697.368, 193.416), 23.279, 23.279);
+        Art.DrawEllipse(context, Brushes.White, FlyFacePen, new Point(703.857, 182.009), 12.15, 12.15);
+        Art.DrawEllipse(context, Brushes.White, FlyFacePen, new Point(684.428, 199.852), 12.15, 12.15);
         context.DrawGeometry(null, FlyFacePen, FlyEyeCrosses);
     }
 
@@ -546,11 +550,11 @@ public sealed class Frog : Animal
         var breathe = Math.Sin(phase) * 5;
 
         context.DrawEllipse(ShadowBrush, null, new Point(DesignSize / 2, ShadowY), 31, 5);
-        using (context.PushTransform(ArtToDesign))
+        using (Art.PushPose(context, ArtToDesign))
         {
             DrawOutlined(context, Skin, LeftBackLeg);
             DrawOutlined(context, Skin, RightBackLeg);
-            using (context.PushTransform(Matrix.CreateTranslation(0, breathe * 0.4)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, breathe * 0.4)))
             {
                 DrawOutlined(context, Skin, Body);
                 context.DrawGeometry(Belly, null, BellyPatch);
@@ -559,11 +563,11 @@ public sealed class Frog : Animal
             DrawOutlined(context, Skin, SleepingLeftFrontLeg);
             DrawOutlined(context, Skin, SleepingRightFrontLeg);
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, SleepingHeadDrop + breathe)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, SleepingHeadDrop + breathe)))
             {
                 DrawOutlined(context, Skin, Head);
-                context.DrawEllipse(Cheek, null, new Point(247, 287), 39, 30);
-                context.DrawEllipse(Cheek, null, new Point(553, 287), 39, 30);
+                Art.DrawEllipse(context, Cheek, null, new Point(247, 287), 39, 30);
+                Art.DrawEllipse(context, Cheek, null, new Point(553, 287), 39, 30);
                 DrawClosedEyes(context, ClosedEyes);
                 context.DrawGeometry(null, FacePen, SleepingMouth);
             }
@@ -589,13 +593,13 @@ public sealed class Frog : Animal
         double angle)
     {
         var rotation = Matrix.CreateRotation(angle * Math.PI / 180) * Matrix.CreateTranslation(center.X, center.Y);
-        using (context.PushTransform(rotation))
+        using (Art.Push(context, rotation))
         {
-            context.DrawEllipse(Outline, null, default, radiusX, radiusY);
+            Art.DrawEllipse(context, Outline, null, default, radiusX, radiusY);
         }
     }
 
-    private static Geometry Parse(string pathData) => StreamGeometry.Parse(pathData);
+    private static Geometry Parse(string pathData) => Art.Parse(pathData);
 
     /// <summary>
     /// Body pose of a frame.

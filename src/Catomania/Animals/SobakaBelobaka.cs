@@ -14,9 +14,6 @@ namespace Catomania.Animals;
 /// </summary>
 public sealed class SobakaBelobaka : Animal
 {
-    // The artwork is scaled down, so the sitting dog still fits into the design space at the top of a hop.
-    private const double ArtScale = DesignSize / 850;
-
     // The paws take short steps, see Cat for how the stride is chosen. In the art coordinates.
     private const double WalkStanceFraction = 0.5;
     private const double RunStanceFraction = 0.35;
@@ -155,7 +152,7 @@ public sealed class SobakaBelobaka : Animal
             : Math.Sin(state.Phase * 0.7) * TailSway;
 
         DrawShadow(context, ShadowBrush, state, DesignSize / 2, 25, 5);
-        using (context.PushTransform(Breathe(state.Phase * 0.5, SittingBreath) * ArtToDesign))
+        using (Art.PushPose(context, Breathe(state.Phase * 0.5, SittingBreath) * ArtToDesign))
         {
             DrawRotated(context, SittingTailBase, tail, SittingTail);
             SobakaBelobakaArtwork.Draw(context, SittingBody);
@@ -204,13 +201,13 @@ public sealed class SobakaBelobaka : Animal
             DrawShadow(context, ShadowBrush, state, DesignSize / 2, 25, 5);
         }
 
-        using (context.PushTransform(Breathe(state.Phase * 0.5, SittingBreath) * ArtToDesign))
+        using (Art.PushPose(context, Breathe(state.Phase * 0.5, SittingBreath) * ArtToDesign))
         {
             DrawRotated(context, SittingTailBase, tail, BeggingTail);
             var dangle = isDragged
                 ? Matrix.CreateTranslation(Math.Sin(state.Phase) * 8, 20)
                 : Matrix.Identity;
-            using (context.PushTransform(dangle))
+            using (Art.Push(context, dangle))
             {
                 SobakaBelobakaArtwork.Draw(context, BeggingHindLegs);
             }
@@ -228,7 +225,7 @@ public sealed class SobakaBelobaka : Animal
         var tail = Math.Sin(state.Phase * 3) * HappyTailWag;
 
         DrawShadow(context, ShadowBrush, state, DesignSize / 2, 25, 5);
-        using (context.PushTransform(ArtToDesign))
+        using (Art.PushPose(context, ArtToDesign))
         {
             DrawRotated(context, SittingTailBase, tail, BeggingTail);
             SobakaBelobakaArtwork.Draw(context, BeggingHindLegs);
@@ -243,7 +240,7 @@ public sealed class SobakaBelobaka : Animal
         var tail = Math.Sin(state.Phase * 3) * HappyTailWag;
 
         DrawShadow(context, ShadowBrush, state, DesignSize / 2, 32, 5);
-        using (context.PushTransform(ArtToDesign))
+        using (Art.PushPose(context, ArtToDesign))
         {
             DrawRotated(context, PlayingTailBase, tail, PlayingTail);
             SobakaBelobakaArtwork.Draw(context, PlayingBody);
@@ -263,11 +260,11 @@ public sealed class SobakaBelobaka : Animal
 
         DrawShadow(context, ShadowBrush, state, DesignSize / 2, 30, 5);
         var tilt = Matrix.CreateRotation(lean * Math.PI / 180);
-        using (context.PushTransform(tilt * ArtToDesign))
+        using (Art.PushPose(context, tilt * ArtToDesign))
         {
             DrawLeg(context, FarHindLeg, FarHip, bob, phase + Math.PI, gait);
             DrawLeg(context, FarForeLeg, FarShoulder, bob, phase, gait);
-            using (context.PushTransform(Matrix.CreateTranslation(0, bob)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, bob)))
             {
                 DrawRotated(context, WalkingTailBase, wag, WalkingTail);
                 SobakaBelobakaArtwork.Draw(context, WalkingBody);
@@ -275,7 +272,7 @@ public sealed class SobakaBelobaka : Animal
 
             DrawLeg(context, NearForeLeg, NearShoulder, bob, phase + Math.PI, gait);
             DrawLeg(context, NearHindLeg, NearHip, bob, phase, gait);
-            using (context.PushTransform(Matrix.CreateTranslation(0, bob)))
+            using (Art.Push(context, Matrix.CreateTranslation(0, bob)))
             {
                 SobakaBelobakaArtwork.Draw(context, WalkingHead);
                 if (state.IsBlinking)
@@ -298,7 +295,7 @@ public sealed class SobakaBelobaka : Animal
         for (var i = 0; i < ClosedEyes.Length; i++)
         {
             var eye = ClosedEyes[i];
-            using (context.PushTransform(Matrix.CreateTranslation(WalkingEyeShifts[i])))
+            using (Art.Push(context, Matrix.CreateTranslation(WalkingEyeShifts[i])))
             {
                 context.DrawGeometry(eye.Fill, eye.Pen, eye.Geometry);
             }
@@ -313,7 +310,7 @@ public sealed class SobakaBelobaka : Animal
         var angle = Math.Atan2(offsetX, LegLength);
         var transform = AroundPoint(hip, Matrix.CreateRotation(-angle))
             * Matrix.CreateTranslation(0, Math.Min(bob, 0) - lift);
-        using (context.PushTransform(transform))
+        using (Art.Push(context, transform))
         {
             SobakaBelobakaArtwork.Draw(context, leg);
         }
@@ -322,7 +319,7 @@ public sealed class SobakaBelobaka : Animal
     private static void DrawSleeping(DrawingContext context, double phase)
     {
         context.DrawEllipse(ShadowBrush, null, new Point(DesignSize / 2, ShadowY), 38, 5);
-        using (context.PushTransform(Breathe(phase, SleepingBreath) * ArtToDesign))
+        using (Art.PushPose(context, Breathe(phase, SleepingBreath) * ArtToDesign))
         {
             SobakaBelobakaArtwork.Draw(context, Sleeping);
         }
@@ -336,7 +333,7 @@ public sealed class SobakaBelobaka : Animal
     private static void DrawRotated(
         DrawingContext context, Point pivot, double angle, SobakaBelobakaArtwork.Layer[] layers)
     {
-        using (context.PushTransform(AroundPoint(pivot, Matrix.CreateRotation(angle * Math.PI / 180))))
+        using (Art.Push(context, AroundPoint(pivot, Matrix.CreateRotation(angle * Math.PI / 180))))
         {
             SobakaBelobakaArtwork.Draw(context, layers);
         }
