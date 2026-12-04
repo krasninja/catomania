@@ -14,8 +14,10 @@ namespace Catomania.Animals;
 /// </summary>
 public sealed class Muchi : Animal
 {
-    // Muchi is drawn in the coordinates of its artwork, every pose has its own. The head is about 400 wide in all
-    // of them, so they are scaled the same.
+    // Muchi is laid out in the coordinates of its artwork, every pose has its own. The head is about 400 wide in all
+    // of them, so they are scaled the same. The shapes, the pens and the ellipses are scaled to the design space once,
+    // when they are created, and only moved into place when drawn. Drawing the large artwork shapes under a scaling
+    // transform that changes every frame makes Skia on the GPU keep allocating memory, see issue #3.
     private const double ArtScale = DesignSize / 800;
 
     // The short legs take short steps, see Cat for how the stride is chosen. In the art coordinates.
@@ -59,6 +61,9 @@ public sealed class Muchi : Animal
 
     private static readonly Color OutlineColor = Color.FromUInt32(0xFF000000);
 
+    private static readonly Matrix ArtToScaled = Matrix.CreateScale(ArtScale, ArtScale);
+    private static readonly Matrix ScaledToArt = Matrix.CreateScale(1 / ArtScale, 1 / ArtScale);
+
     private static readonly Matrix SittingToDesign = CreateArtToDesign(255, 568);
     private static readonly Matrix WalkingToDesign = CreateArtToDesign(366, 553);
     private static readonly Matrix HuntingToDesign = CreateArtToDesign(348, 400);
@@ -72,12 +77,13 @@ public sealed class Muchi : Animal
     private static readonly IBrush ShadowBrush = new SolidColorBrush(Color.FromUInt32(0x28000000));
 
     // The outline lies outside of the shapes like in the artwork, the fill covers the inner half of the stroke.
-    private static readonly IPen OutlinePen = new Pen(Outline, 24, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen NosePen = new Pen(Outline, 16, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen TailPen = new Pen(Outline, 12, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen ClosedEyePen = new Pen(Outline, 12, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen WhiskerPen = new Pen(Outline, 13, null, PenLineCap.Round, PenLineJoin.Round);
-    private static readonly IPen MouthPen = new Pen(Outline, 10, null, PenLineCap.Round, PenLineJoin.Round);
+    // The widths are in the art coordinates.
+    private static readonly IPen OutlinePen = CreateArtPen(24);
+    private static readonly IPen NosePen = CreateArtPen(16);
+    private static readonly IPen TailPen = CreateArtPen(12);
+    private static readonly IPen ClosedEyePen = CreateArtPen(12);
+    private static readonly IPen WhiskerPen = CreateArtPen(13);
+    private static readonly IPen MouthPen = CreateArtPen(10);
     private static readonly IPen ZzzPen = new Pen(
         new SolidColorBrush(Color.FromUInt32(0xFFC9D6E3)), 1.8, null, PenLineCap.Round, PenLineJoin.Round);
 
@@ -793,8 +799,9 @@ public sealed class Muchi : Animal
         _ => 0xFFE9964F,
     });
 
-    private static Matrix CreateArtToDesign(double centerX, double groundY) => Matrix.CreateScale(ArtScale, ArtScale)
-        * Matrix.CreateTranslation((DesignSize / 2) - (centerX * ArtScale), GroundY - (groundY * ArtScale));
+    // Moves the pose, already scaled, into place: the point of the artwork is put on the ground in the middle.
+    private static Matrix CreateArtToDesign(double centerX, double groundY)
+        => Matrix.CreateTranslation((DesignSize / 2) - (centerX * ArtScale), GroundY - (groundY * ArtScale));
 
     private static Face GetFace(AnimalRenderState state) => state.State == AnimalAnimationState.Dragged
         ? Face.Startled
@@ -830,20 +837,20 @@ public sealed class Muchi : Animal
             var dangle = isDragged
                 ? Matrix.CreateTranslation(Math.Sin(state.Phase) * 8, 20)
                 : Matrix.Identity;
-            using (context.PushTransform(dangle))
+            using (PushArtTransform(context, dangle))
             {
                 DrawOutlined(context, _furBrush, RightHindLeg);
                 DrawOutlined(context, _furBrush, LeftHindLeg);
             }
 
             DrawOutlined(context, Body, Belly);
-            using (context.PushTransform(dangle))
+            using (PushArtTransform(context, dangle))
             {
                 DrawOutlined(context, _furBrush, LeftForeLeg);
                 DrawOutlined(context, _furBrush, RightForeLeg);
             }
 
-            using (context.PushTransform(Matrix.CreateTranslation(0, breathe)))
+            using (PushArtTransform(context, Matrix.CreateTranslation(0, breathe)))
             {
                 DrawOutlined(context, _furBrush, Head);
                 DrawFace(context, face, state);
@@ -857,7 +864,7 @@ public sealed class Muchi : Animal
     {
         var isRaised = face is Face.Cute or Face.Happy or Face.Meow or Face.Startled;
         var isBlinking = face == Face.Blink || (state.IsBlinking && face is Face.Idle or Face.LookAhead or Face.Cute);
-        using (context.PushTransform(Matrix.CreateTranslation(0, isRaised ? -RaisedFaceLift : 0)))
+        using (PushArtTransform(context, Matrix.CreateTranslation(0, isRaised ? -RaisedFaceLift : 0)))
         {
             DrawMuzzle(context, MuzzleCenter, 77, 0, Cheeks);
             switch (face)
@@ -900,7 +907,7 @@ public sealed class Muchi : Animal
             }
         }
 
-        using (context.PushTransform(Matrix.CreateTranslation(0, isRaised ? -RaisedWhiskersLift : 0)))
+        using (PushArtTransform(context, Matrix.CreateTranslation(0, isRaised ? -RaisedWhiskersLift : 0)))
         {
             context.DrawGeometry(null, WhiskerPen, Whiskers);
         }
@@ -929,8 +936,8 @@ public sealed class Muchi : Animal
         for (var i = 0; i < centers.Length; i++)
         {
             var center = centers[i] + shift;
-            context.DrawEllipse(Outline, null, center, EyeRadius, EyeRadius);
-            context.DrawEllipse(White, null, center + highlights[i], HighlightRadius, HighlightRadius);
+            DrawArtEllipse(context, Outline, null, center, EyeRadius, EyeRadius);
+            DrawArtEllipse(context, White, null, center + highlights[i], HighlightRadius, HighlightRadius);
         }
     }
 
@@ -938,7 +945,7 @@ public sealed class Muchi : Animal
     {
         for (var i = 0; i < centers.Length; i++)
         {
-            using (context.PushTransform(Matrix.CreateTranslation(centers[i] - EyeCenters[i])))
+            using (PushArtTransform(context, Matrix.CreateTranslation(centers[i] - EyeCenters[i])))
             {
                 context.DrawGeometry(null, ClosedEyePen, ClosedEyes[i]);
             }
@@ -946,15 +953,15 @@ public sealed class Muchi : Animal
     }
 
     private static void DrawOpenMouth(DrawingContext context, Point center, double radiusX, double radiusY) =>
-        context.DrawEllipse(MouthBrush, MouthPen, center, radiusX, radiusY);
+        DrawArtEllipse(context, MouthBrush, MouthPen, center, radiusX, radiusY);
 
     // The white muzzle and the pink cheeks, the whole face is tilted when Muchi sleeps.
     private static void DrawMuzzle(DrawingContext context, Point center, double radiusY, double angle, Point[] cheeks)
     {
-        DrawRotated(context, center, angle, () => context.DrawEllipse(White, null, center, 104.5, radiusY));
+        DrawRotated(context, center, angle, () => DrawArtEllipse(context, White, null, center, 104.5, radiusY));
         foreach (var cheek in cheeks)
         {
-            DrawRotated(context, cheek, angle, () => context.DrawEllipse(Pink, null, cheek, 32, 21));
+            DrawRotated(context, cheek, angle, () => DrawArtEllipse(context, Pink, null, cheek, 32, 21));
         }
     }
 
@@ -971,7 +978,7 @@ public sealed class Muchi : Animal
         using (context.PushTransform(WalkingToDesign))
         {
             var lift = Matrix.CreateTranslation(0, bob);
-            using (context.PushTransform(lift))
+            using (PushArtTransform(context, lift))
             {
                 var wag = Math.Sin(phase) * WalkTailWag;
                 DrawRotated(context, WalkingTailBase, wag, () => context.DrawGeometry(_furBrush, TailPen, WalkingTail));
@@ -979,14 +986,14 @@ public sealed class Muchi : Animal
 
             DrawLeg(context, FarForeLeg, FarShoulder, bob, phase, gait);
             DrawLeg(context, FarHindLeg, FarHip, bob, phase + Math.PI, gait);
-            using (context.PushTransform(lift))
+            using (PushArtTransform(context, lift))
             {
                 DrawOutlined(context, WalkingBody, WalkingBelly);
             }
 
             DrawLeg(context, NearForeLeg, NearShoulder, bob, phase + Math.PI, gait);
             DrawLeg(context, NearHindLeg, NearHip, bob, phase, gait);
-            using (context.PushTransform(lift))
+            using (PushArtTransform(context, lift))
             {
                 context.DrawGeometry(null, WhiskerPen, WalkingFarWhiskers);
                 DrawOutlined(context, _furBrush, WalkingFarEar);
@@ -1031,9 +1038,9 @@ public sealed class Muchi : Animal
             // The rear wiggles around the front paws, the pounce leans forward in the air.
             var pose = Matrix.CreateRotation(-HuntPounceLean * arc * Math.PI / 180)
                 * Matrix.CreateTranslation(0, dip - (HuntPounceHeight * arc));
-            using (context.PushTransform(pose))
+            using (PushArtTransform(context, pose))
             {
-                using (context.PushTransform(Matrix.CreateTranslation(wiggle, 0)))
+                using (PushArtTransform(context, Matrix.CreateTranslation(wiggle, 0)))
                 {
                     DrawRotated(context, HuntingTailBase, tail, () => context.DrawGeometry(_furBrush, TailPen, HuntingTail));
                     DrawOutlined(context, _furBrush, HuntingHindLeg);
@@ -1070,7 +1077,7 @@ public sealed class Muchi : Animal
         var transform = Matrix.CreateTranslation(slide.X, slide.Y)
             * AroundPoint(hip, Matrix.CreateRotation(-angle))
             * Matrix.CreateTranslation(0, bob);
-        using (context.PushTransform(transform))
+        using (PushArtTransform(context, transform))
         {
             DrawOutlined(context, _furBrush, leg);
         }
@@ -1084,7 +1091,7 @@ public sealed class Muchi : Animal
         using (context.PushTransform(CurledToDesign))
         {
             context.DrawGeometry(_furBrush, TailPen, CurledTail);
-            using (context.PushTransform(breathe))
+            using (PushArtTransform(context, breathe))
             {
                 DrawOutlined(context, _furBrush, CurledBody);
             }
@@ -1094,7 +1101,7 @@ public sealed class Muchi : Animal
                 DrawOutlined(context, _furBrush, paw);
             }
 
-            using (context.PushTransform(breathe))
+            using (PushArtTransform(context, breathe))
             {
                 DrawOutlined(context, _furBrush, CurledHead);
                 context.DrawGeometry(null, ClosedEyePen, CurledEyes);
@@ -1119,7 +1126,7 @@ public sealed class Muchi : Animal
         using (context.PushTransform(BellyUpToDesign))
         {
             context.DrawGeometry(_furBrush, TailPen, BellyUpTail);
-            using (context.PushTransform(Matrix.CreateTranslation(0, -(1 + Math.Sin(phase)) * 3)))
+            using (PushArtTransform(context, Matrix.CreateTranslation(0, -(1 + Math.Sin(phase)) * 3)))
             {
                 DrawOutlined(context, BellyUpBody, BellyUpBelly);
                 DrawRotated(context, ForePawBase, sway, () => DrawOutlined(context, _furBrush, BellyUpForePaw));
@@ -1143,11 +1150,23 @@ public sealed class Muchi : Animal
 
     private static void DrawRotated(DrawingContext context, Point pivot, double angle, Action draw)
     {
-        using (context.PushTransform(AroundPoint(pivot, Matrix.CreateRotation(angle * Math.PI / 180))))
+        using (PushArtTransform(context, AroundPoint(pivot, Matrix.CreateRotation(angle * Math.PI / 180))))
         {
             draw();
         }
     }
+
+    // Applies the transform written in the art coordinates to the scaled shapes.
+    private static DrawingContext.PushedState PushArtTransform(DrawingContext context, Matrix transform)
+        => context.PushTransform(ScaledToArt * transform * ArtToScaled);
+
+    private static void DrawArtEllipse(
+        DrawingContext context, IBrush brush, IPen? pen, Point center, double radiusX, double radiusY)
+        => context.DrawEllipse(
+            brush, pen, new Point(center.X * ArtScale, center.Y * ArtScale), radiusX * ArtScale, radiusY * ArtScale);
+
+    private static IPen CreateArtPen(double width)
+        => new Pen(Outline, width * ArtScale, null, PenLineCap.Round, PenLineJoin.Round);
 
     private static Matrix AroundPoint(Point point, Matrix transform) => Matrix.CreateTranslation(-point.X, -point.Y)
         * transform
@@ -1171,5 +1190,11 @@ public sealed class Muchi : Animal
         context.DrawGeometry(White, null, patch);
     }
 
-    private static Geometry Parse(string pathData) => StreamGeometry.Parse(pathData);
+    // The transform of a geometry is applied once, when the shape is built for the renderer.
+    private static Geometry Parse(string pathData)
+    {
+        var geometry = StreamGeometry.Parse(pathData);
+        geometry.Transform = new MatrixTransform(ArtToScaled);
+        return geometry;
+    }
 }
