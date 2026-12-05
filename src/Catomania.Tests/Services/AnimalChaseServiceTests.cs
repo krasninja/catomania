@@ -30,6 +30,50 @@ public class AnimalChaseServiceTests
     }
 
     [Fact]
+    public void Tick_CursorOnAnotherScreen_ShouldNotCrossTheScreenBorder()
+    {
+        // Arrange: two screens side by side, the animal on the left one, the cursor on the right one.
+        var host = new FakeAnimalHost
+        {
+            WorkAreas = [new SimulationRect(0, 0, 1000, 1000), new SimulationRect(1000, 0, 1000, 1000)],
+        };
+        var service = CreateService(host, new StubCursorPositionProvider(new ScreenPoint(1800, 500)));
+
+        // Act.
+        for (var i = 0; i < 300; i++)
+        {
+            service.Tick(1.0 / 60);
+        }
+
+        // Assert: the animal ran to the border of its screen but stayed on it, whole sprite inside.
+        Assert.True(host.Center.X > 500, $"the animal should run towards the border, got {host.Center.X}");
+        Assert.True(host.Center.X <= 950, $"the animal should not cross the screen border, got {host.Center.X}");
+        Assert.Equal(950, service.Bounds.Right);
+    }
+
+    [Fact]
+    public void Tick_CursorOnAnotherScreenCrossScreenBordersEnabled_ShouldCrossTheScreenBorder()
+    {
+        // Arrange: two screens side by side, the animal on the left one, the cursor on the right one.
+        var host = new FakeAnimalHost
+        {
+            WorkAreas = [new SimulationRect(0, 0, 1000, 1000), new SimulationRect(1000, 0, 1000, 1000)],
+        };
+        var settings = new AppSettings { CrossScreenBorders = true };
+        var service = CreateService(host, new StubCursorPositionProvider(new ScreenPoint(1800, 500)), settings);
+
+        // Act.
+        for (var i = 0; i < 300; i++)
+        {
+            service.Tick(1.0 / 60);
+        }
+
+        // Assert: the animal crossed the border and caught up with the cursor on the other screen.
+        Assert.True(host.Center.X > 1000, $"the animal should cross the screen border, got {host.Center.X}");
+        Assert.Equal(1950, service.Bounds.Right);
+    }
+
+    [Fact]
     public void Tick_WhenDragging_ShouldFollowTheWindow()
     {
         // Arrange.

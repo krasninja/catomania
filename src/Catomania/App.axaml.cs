@@ -32,6 +32,11 @@ public sealed partial class App : Application
     public const string AlwaysOnTopSetting = nameof(AppSettings.AlwaysOnTop);
 
     /// <summary>
+    /// Tray menu item parameter of the cross screen borders check box.
+    /// </summary>
+    public const string CrossScreenBordersSetting = nameof(AppSettings.CrossScreenBorders);
+
+    /// <summary>
     /// Tray menu item parameter of the launch at system startup check box.
     /// </summary>
     public const string LaunchAtStartupSetting = nameof(LaunchAtStartupSetting);
@@ -106,6 +111,7 @@ public sealed partial class App : Application
                 AnimalSize size => size == _settings.Size,
                 PauseSetting => _settings.Paused,
                 AlwaysOnTopSetting => _settings.AlwaysOnTop,
+                CrossScreenBordersSetting => _settings.CrossScreenBorders,
                 LaunchAtStartupSetting => IsLaunchAtStartupEnabled(),
                 _ => item.IsChecked,
             };
@@ -220,6 +226,8 @@ public sealed partial class App : Application
     }
 
     private void OnTopmostClick(object? sender, EventArgs e) => _appCommands?.ToggleAlwaysOnTop();
+
+    private void OnCrossScreenBordersClick(object? sender, EventArgs e) => _appCommands?.ToggleCrossScreenBorders();
 
     private async void OnLaunchAtStartupClick(object? sender, EventArgs e)
     {

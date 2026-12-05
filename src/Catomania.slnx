@@ -1,0 +1,10 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Catomania.Build/Catomania.Build.csproj" />
+  <Project Path="Catomania.Tests/Catomania.Tests.csproj" />
+  <Project Path="Catomania/Catomania.csproj" />
+</Solution>

@@ -52,6 +52,7 @@
   <data name="Configuration" xml:space="preserve"><value>設定</value></data>
   <data name="LaunchAtStartup" xml:space="preserve"><value>システム起動時に起動</value></data>
   <data name="AlwaysOnTop" xml:space="preserve"><value>常に最前面に表示</value></data>
+  <data name="CrossScreenBorders" xml:space="preserve"><value>画面の境界を越える</value></data>
   <data name="Recenter" xml:space="preserve"><value>中央に戻す</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>更新を確認</value></data>
   <data name="Help" xml:space="preserve"><value>ヘルプ</value></data>

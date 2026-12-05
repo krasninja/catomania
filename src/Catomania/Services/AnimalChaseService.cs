@@ -327,9 +327,10 @@ public sealed class AnimalChaseService : IDisposable
             return SimulationRect.Empty;
         }
 
-        // The animal stays on the screen it is on and does not follow the cursor to another screen,
-        // it can be moved there by dragging or recentering. Fall back to all screens combined.
-        var area = FindWorkArea(position);
+        // Unless crossing screen borders is allowed, the animal stays on the screen it is on and does
+        // not follow the cursor to another screen, it can be moved there by dragging or recentering.
+        // Fall back to all screens combined.
+        var area = _settings.CrossScreenBorders ? SimulationRect.Empty : FindWorkArea(position);
         if (area.IsEmpty)
         {
             foreach (var workArea in _workAreas)

@@ -47,6 +47,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     private readonly MenuItem _pauseMenuItem;
     private readonly MenuItem _furMenuItem;
     private readonly MenuItem _topmostMenuItem;
+    private readonly MenuItem _crossScreenBordersMenuItem;
     private readonly MenuItem _launchAtStartupMenuItem;
     private readonly ISystemAutostart? _systemAutostart;
     private readonly FallbackCursorPositionProvider _fallbackCursorPositionProvider = new();
@@ -93,6 +94,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         _pauseMenuItem = this.GetControl<MenuItem>("PauseMenuItem");
         _furMenuItem = this.GetControl<MenuItem>("FurMenuItem");
         _topmostMenuItem = this.GetControl<MenuItem>("TopmostMenuItem");
+        _crossScreenBordersMenuItem = this.GetControl<MenuItem>("CrossScreenBordersMenuItem");
         _launchAtStartupMenuItem = this.GetControl<MenuItem>("LaunchAtStartupMenuItem");
         _speechBubble = this.GetControl<Popup>("SpeechBubble");
         _speechText = this.GetControl<TextBlock>("SpeechText");
@@ -201,6 +203,13 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     public void ToggleAlwaysOnTop()
     {
         _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
+        CommitSettings();
+    }
+
+    /// <inheritdoc />
+    public void ToggleCrossScreenBorders()
+    {
+        _settings.CrossScreenBorders = !_settings.CrossScreenBorders;
         CommitSettings();
     }
 
@@ -615,6 +624,8 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
 
     private void OnTopmostClick(object? sender, RoutedEventArgs e) => ToggleAlwaysOnTop();
 
+    private void OnCrossScreenBordersClick(object? sender, RoutedEventArgs e) => ToggleCrossScreenBorders();
+
     private async void OnLaunchAtStartupClick(object? sender, RoutedEventArgs e) => await ToggleLaunchAtStartupAsync();
 
     private void OnRecenterClick(object? sender, RoutedEventArgs e) => Recenter();
@@ -737,6 +748,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     {
         _pauseMenuItem.IsChecked = _settings.Paused;
         _topmostMenuItem.IsChecked = _settings.AlwaysOnTop;
+        _crossScreenBordersMenuItem.IsChecked = _settings.CrossScreenBorders;
         _furMenuItem.IsEnabled = _settings.Animal.HasFurColors();
         _furMenuItem.Header = _settings.Animal.GetFurMenuHeader();
         if (_systemAutostart != null)

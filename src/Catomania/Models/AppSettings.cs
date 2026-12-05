@@ -61,6 +61,12 @@ public sealed class AppSettings
     public bool Paused { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the animal can cross screen borders while chasing
+    /// the cursor. When off, the animal stays on the screen it is on.
+    /// </summary>
+    public bool CrossScreenBorders { get; set; }
+
+    /// <summary>
     /// Gets or sets the number of seconds of cursor inactivity before the animal falls asleep.
     /// </summary>
     public int SleepAfterSeconds { get; set; } = 30;

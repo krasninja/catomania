@@ -36,6 +36,7 @@ public sealed class SettingsStorageTests : IDisposable
         Assert.Equal(AnimalSize.Medium, settings.Size);
         Assert.True(settings.AlwaysOnTop);
         Assert.False(settings.Paused);
+        Assert.False(settings.CrossScreenBorders);
     }
 
     [Fact]
@@ -71,6 +72,7 @@ public sealed class SettingsStorageTests : IDisposable
             Size = AnimalSize.Large,
             AlwaysOnTop = false,
             Paused = true,
+            CrossScreenBorders = true,
             SleepAfterSeconds = 7,
         };
 
@@ -90,6 +92,7 @@ public sealed class SettingsStorageTests : IDisposable
         Assert.Equal(AnimalSize.Large, loaded.Size);
         Assert.False(loaded.AlwaysOnTop);
         Assert.True(loaded.Paused);
+        Assert.True(loaded.CrossScreenBorders);
         Assert.Equal(7, loaded.SleepAfterSeconds);
     }
 

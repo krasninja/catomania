@@ -221,6 +221,10 @@
                                                 ToggleType="CheckBox"
                                                 CommandParameter="{x:Static local:App.AlwaysOnTopSetting}"
                                                 Click="OnTopmostClick" />
+                                <NativeMenuItem Header="{x:Static localization:Strings.CrossScreenBorders}"
+                                                ToggleType="CheckBox"
+                                                CommandParameter="{x:Static local:App.CrossScreenBordersSetting}"
+                                                Click="OnCrossScreenBordersClick" />
                             </NativeMenu>
                         </NativeMenuItem>
                         <NativeMenuItemSeparator />

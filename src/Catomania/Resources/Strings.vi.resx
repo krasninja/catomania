@@ -52,6 +52,7 @@
   <data name="Configuration" xml:space="preserve"><value>Cấu hình</value></data>
   <data name="LaunchAtStartup" xml:space="preserve"><value>Khởi chạy khi hệ thống khởi động</value></data>
   <data name="AlwaysOnTop" xml:space="preserve"><value>Luôn ở trên cùng</value></data>
+  <data name="CrossScreenBorders" xml:space="preserve"><value>Vượt qua ranh giới màn hình</value></data>
   <data name="Recenter" xml:space="preserve"><value>Đưa về giữa</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>Kiểm tra cập nhật</value></data>
   <data name="Help" xml:space="preserve"><value>Trợ giúp</value></data>

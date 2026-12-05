@@ -60,6 +60,7 @@
   <data name="Configuration" xml:space="preserve"><value>Configuration</value></data>
   <data name="LaunchAtStartup" xml:space="preserve"><value>Launch at system startup</value></data>
   <data name="AlwaysOnTop" xml:space="preserve"><value>Always on Top</value></data>
+  <data name="CrossScreenBorders" xml:space="preserve"><value>Cross screen borders</value></data>
   <data name="Recenter" xml:space="preserve"><value>Recenter</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>Check for Updates</value></data>
   <data name="Help" xml:space="preserve"><value>Help</value></data>

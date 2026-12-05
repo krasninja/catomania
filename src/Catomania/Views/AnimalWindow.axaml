@@ -270,6 +270,10 @@
                           Header="{x:Static localization:Strings.AlwaysOnTop}"
                           ToggleType="CheckBox"
                           Click="OnTopmostClick" />
+                <MenuItem x:Name="CrossScreenBordersMenuItem"
+                          Header="{x:Static localization:Strings.CrossScreenBorders}"
+                          ToggleType="CheckBox"
+                          Click="OnCrossScreenBordersClick" />
                 <MenuItem x:Name="LaunchAtStartupMenuItem"
                           Header="{x:Static localization:Strings.LaunchAtStartup}"
                           ToggleType="CheckBox"

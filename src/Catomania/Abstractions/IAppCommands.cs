@@ -19,6 +19,11 @@ public interface IAppCommands
     void ToggleAlwaysOnTop();
 
     /// <summary>
+    /// Toggle whether the animal can cross screen borders while chasing the cursor.
+    /// </summary>
+    void ToggleCrossScreenBorders();
+
+    /// <summary>
     /// Move the animal back to the cursor.
     /// </summary>
     void Recenter();

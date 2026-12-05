@@ -52,6 +52,7 @@
   <data name="Configuration" xml:space="preserve"><value>Configuración</value></data>
   <data name="LaunchAtStartup" xml:space="preserve"><value>Iniciar al arrancar el sistema</value></data>
   <data name="AlwaysOnTop" xml:space="preserve"><value>Siempre visible</value></data>
+  <data name="CrossScreenBorders" xml:space="preserve"><value>Cruzar los bordes de la pantalla</value></data>
   <data name="Recenter" xml:space="preserve"><value>Volver al centro</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>Buscar actualizaciones</value></data>
   <data name="Help" xml:space="preserve"><value>Ayuda</value></data>

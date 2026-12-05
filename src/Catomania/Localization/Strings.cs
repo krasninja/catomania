@@ -102,6 +102,8 @@ public static partial class Strings
 
     public static string AlwaysOnTop => Get();
 
+    public static string CrossScreenBorders => Get();
+
     public static string Recenter => Get();
 
     public static string CheckForUpdates => Get();

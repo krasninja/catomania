@@ -52,6 +52,7 @@
   <data name="Configuration" xml:space="preserve"><value>Настройки</value></data>
   <data name="LaunchAtStartup" xml:space="preserve"><value>Запускать при старте системы</value></data>
   <data name="AlwaysOnTop" xml:space="preserve"><value>Поверх других окон</value></data>
+  <data name="CrossScreenBorders" xml:space="preserve"><value>Пересекать границы экранов</value></data>
   <data name="Recenter" xml:space="preserve"><value>Вернуть в центр</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>Проверить обновления</value></data>
   <data name="Help" xml:space="preserve"><value>Справка</value></data>

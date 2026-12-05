@@ -30,6 +30,7 @@ Settings are stored as JSON in the user configuration directory:
 | `size` | `Small`, `Medium`, `Large` | `Medium` | Cat size. |
 | `alwaysOnTop` | `true`, `false` | `true` | Keep the cat above other windows. |
 | `paused` | `true`, `false` | `false` | The cat stays in place and does not chase. |
+| `crossScreenBorders` | `true`, `false` | `false` | The cat can cross screen borders while chasing the cursor; otherwise it stays on its current screen. |
 | `sleepAfterSeconds` | number | `30` | Cursor inactivity before the cat falls asleep. |
 
 ## Localization
