@@ -18,7 +18,7 @@ Catomania is a cross-platform Avalonia desktop application written in C#. It dis
 Run commands from the repository root:
 
 ```bash
-dotnet build ./src/Catomania.sln
+dotnet build ./src/Catomania.slnx
 dotnet test --project ./src/Catomania.Tests
 dotnet run --project ./src/Catomania
 ```

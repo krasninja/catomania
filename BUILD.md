@@ -5,7 +5,7 @@
 Requires .NET 11.
 
 ```bash
-dotnet build ./src/Catomania.sln
+dotnet build ./src/Catomania.slnx
 dotnet run --project ./src/Catomania
 dotnet test --project ./src/Catomania.Tests
 ```

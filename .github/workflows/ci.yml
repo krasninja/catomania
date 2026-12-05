@@ -37,10 +37,10 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Restore
-        run: dotnet restore ./src/Catomania.sln
+        run: dotnet restore ./src/Catomania.slnx
 
       - name: Build
-        run: dotnet build ./src/Catomania.sln --configuration Release --no-restore
+        run: dotnet build ./src/Catomania.slnx --configuration Release --no-restore
 
       - name: Test
         run: >
@@ -76,7 +76,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Build
-        run: dotnet build ./src/Catomania.sln --configuration Release
+        run: dotnet build ./src/Catomania.slnx --configuration Release
 
   # Publishes a real Native AOT binary, packs it with Velopack and proves it starts. This is the
   # check that matters: trimming and AOT problems only surface at publish time or at runtime,
