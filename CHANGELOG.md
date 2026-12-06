@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Smoother animation: the animal moves in step with the display refresh rather than on a timer, which ticked unevenly on Windows.
 - Lower CPU usage: the sleeping animal wakes the process about 15 times per second instead of 60, the window is not moved while the animal stands still, and the animals are drawn with fewer and cheaper operations.
 - Add new option CrossScreenBorders.
+- Cat's new "hunt" trick in pause mode.
 
 ## [0.4.2]
 

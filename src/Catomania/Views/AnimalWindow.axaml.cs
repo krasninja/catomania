@@ -567,7 +567,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         AnimalTrick.Zoomies => Strings.Zoomies,
         AnimalTrick.CapybaraSong => Strings.CapybaraSong,
         AnimalTrick.Happy => Strings.Happy,
-        AnimalTrick.MuchiHunt => Strings.MuchiHunt,
+        AnimalTrick.MuchiHunt or AnimalTrick.CatHunt => Strings.Hunt,
         AnimalTrick.CatLick => Strings.CatLick,
         _ => trick.ToString(),
     };

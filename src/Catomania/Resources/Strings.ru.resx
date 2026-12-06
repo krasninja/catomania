@@ -73,7 +73,7 @@
   <data name="Zoomies" xml:space="preserve"><value>Бешеный бег</value></data>
   <data name="CapybaraSong" xml:space="preserve"><value>Песенка капибары</value></data>
   <data name="Happy" xml:space="preserve"><value>Прыжки от радости</value></data>
-  <data name="MuchiHunt" xml:space="preserve"><value>Охота</value></data>
+  <data name="Hunt" xml:space="preserve"><value>Охота</value></data>
   <data name="CatLick" xml:space="preserve"><value>Вылизать яйца</value></data>
   <data name="AboutCatomania" xml:space="preserve"><value>О программе Catomania</value></data>
   <data name="Version" xml:space="preserve"><value>Версия: {0}</value></data>

@@ -1,8 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Catomania.Animals;
 using Catomania.Controls;
 using Catomania.Models;
+using Catomania.Simulation;
 using Xunit;
 
 namespace Catomania.Tests.Animals;
@@ -136,5 +138,105 @@ public sealed class CatTests
             }
         }, CancellationToken.None);
 
+    [Fact]
+    public void CreateSimulatorOptions_Tricks_ShouldIncludeTheLickAndTheHuntAfterTheCommonTricks()
+    {
+        // Arrange & act.
+        var options = new Cat().CreateSimulatorOptions();
+
+        // Assert.
+        Assert.Equal([.. new AnimalSimulatorOptions().Tricks, AnimalTrick.CatLick, AnimalTrick.CatHunt], options.Tricks);
+        Assert.True(options.TrickDurations[AnimalTrick.CatHunt] > 0);
+    }
+
+    [Fact]
+    public Task Render_HuntTrick_CrouchesLowThenPouncesUp()
+        => _session.Dispatch(() =>
+        {
+            var (catView, window) = CreateCatWindow();
+            try
+            {
+                var fur = catView.Animal.BodyColor;
+                var standingTop = GetTopRow(Render(catView, window, AnimalTrick.None, 0), fur);
+                var stalkingTop = GetTopRow(Render(catView, window, AnimalTrick.CatHunt, 0.3), fur);
+                var pouncingTop = GetTopRow(Render(catView, window, AnimalTrick.CatHunt, 0.75), fur);
+
+                Assert.True(stalkingTop > standingTop + 10, $"the cat should crouch low: {stalkingTop} vs {standingTop}");
+                Assert.True(pouncingTop < stalkingTop - 10, $"the cat should be in the air: {pouncingTop} vs {stalkingTop}");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Render_HuntTrick_DoesNotBlinkUntilThePreyIsCaught()
+        => _session.Dispatch(() =>
+        {
+            var (catView, window) = CreateCatWindow();
+            try
+            {
+                var eyeColor = catView.Animal.EyeColor;
+                var stalkingEyes = AnimalPixels.CountColor(
+                    Render(catView, window, AnimalTrick.CatHunt, 0.3, isBlinking: true), eyeColor, 40);
+                var caughtEyes = AnimalPixels.CountColor(
+                    Render(catView, window, AnimalTrick.CatHunt, 0.88, isBlinking: true), eyeColor, 40);
+
+                Assert.True(stalkingEyes > 0, "the stalking cat should keep the eyes open");
+                Assert.Equal(0, caughtEyes);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Render_HuntTrick_SmilesWithTheCaughtPrey()
+        => _session.Dispatch(() =>
+        {
+            var (catView, window) = CreateCatWindow();
+            try
+            {
+                var tongue = Color.FromUInt32(0xFFE5737E);
+                var stalkingTongue = AnimalPixels.CountColor(Render(catView, window, AnimalTrick.CatHunt, 0.3), tongue, 10);
+                var caughtTongue = AnimalPixels.CountColor(Render(catView, window, AnimalTrick.CatHunt, 0.88), tongue, 10);
+
+                Assert.Equal(0, stalkingTongue);
+                Assert.True(caughtTongue > 0, "the cat should open the mouth happily with the prey caught");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
     private static (AnimalView CatView, Window Window) CreateCatWindow() => AnimalPixels.CreateWindow(new Cat());
+
+    private static Color[] Render(
+        AnimalView view,
+        Window window,
+        AnimalTrick trick,
+        double progress,
+        bool isBlinking = false)
+    {
+        view.Update(new AnimalRenderState(AnimalAnimationState.Idle, true, 1.1, isBlinking, trick, progress));
+        return AnimalPixels.Capture(window);
+    }
+
+    // The highest row with the fur color, the top of the ears.
+    private static int GetTopRow(Color[] pixels, Color color)
+    {
+        var size = (int)AnimalPixels.WindowSize;
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            if (AnimalPixels.IsSameColor(pixels[i], color, 12))
+            {
+                return i / size;
+            }
+        }
+
+        return size;
+    }
 }

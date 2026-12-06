@@ -223,8 +223,22 @@ public abstract class Animal
     /// <param name="isStartled">Whether the eye is wide open with a small pupil.</param>
     protected static void DrawGlossyEye(
         DrawingContext context, IBrush iris, Point center, double radiusX, double radiusY, bool isStartled = false)
+        => DrawGlossyEye(context, iris, center, radiusX, radiusY, isStartled ? 0.45 : 0.68);
+
+    /// <summary>
+    /// Draw a big glossy eye in the style shared by all animals with the pupil of the given size.
+    /// </summary>
+    /// <param name="context">Drawing context.</param>
+    /// <param name="iris">Brush of the iris.</param>
+    /// <param name="center">Center of the eye.</param>
+    /// <param name="radiusX">Horizontal radius of the eye.</param>
+    /// <param name="radiusY">Vertical radius of the eye.</param>
+    /// <param name="pupil">Size of the pupil relative to the eye: 0.68 for a calm eye, 0.45 for a startled one,
+    /// more for the dilated pupil of a hunting animal.</param>
+    protected static void DrawGlossyEye(
+        DrawingContext context, IBrush iris, Point center, double radiusX, double radiusY, double pupil)
     {
-        var pupil = isStartled ? 0.45 : 0.68;
+        ArgumentNullException.ThrowIfNull(context);
         context.DrawEllipse(iris, null, center, radiusX, radiusY);
         context.DrawEllipse(
             AnimalStyle.Ink, null, new Point(center.X + (radiusX * 0.08), center.Y + (radiusY * 0.1)), radiusX * pupil, radiusY * pupil);

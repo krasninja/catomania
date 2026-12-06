@@ -144,7 +144,7 @@ public static partial class Strings
 
     public static string Happy => Get();
 
-    public static string MuchiHunt => Get();
+    public static string Hunt => Get();
 
     public static string CatLick => Get();
 

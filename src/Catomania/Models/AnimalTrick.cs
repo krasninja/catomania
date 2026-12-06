@@ -82,4 +82,10 @@ public enum AnimalTrick
     /// eyes closed.
     /// </summary>
     CatLick,
+
+    /// <summary>
+    /// Cat only: crouches low and stalks with the pupils wide, wiggles the rear, pounces and lands pinning
+    /// the prey with the front paws, pleased.
+    /// </summary>
+    CatHunt,
 }
