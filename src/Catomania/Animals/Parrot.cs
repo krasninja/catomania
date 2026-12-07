@@ -134,6 +134,10 @@ public sealed class Parrot : Animal
     {
         WalkStrideLength = WalkStride / DesignSize,
         RunStrideLength = RunStride / DesignSize,
+        Tricks = [.. new AnimalSimulatorOptions().Tricks, AnimalTrick.ParrotPerch],
+
+        // Perches with the feet on the top frame of the window, the feet are between the hips at (46.5, 92).
+        PerchFootOffset = new ScreenPoint(-0.035, 0.42),
     };
 
     /// <inheritdoc />

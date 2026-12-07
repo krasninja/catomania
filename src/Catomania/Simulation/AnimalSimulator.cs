@@ -62,6 +62,9 @@ public sealed class AnimalSimulator
     // How far the cursor may be from the stop point, in pixels, for the animal to be standing at it.
     private const double PounceStopTolerance = 1;
 
+    // How long the animal sits on the top frame of the window during the perch trick.
+    private const double PerchSeconds = 3;
+
     private readonly AnimalSimulatorOptions _options;
     private readonly Random _random;
 
@@ -80,6 +83,9 @@ public sealed class AnimalSimulator
     private bool _pounceFacingRight;
     private ScreenPoint _pounceFrom;
     private ScreenPoint _pounceTo;
+    private PerchStep _perchStep;
+    private double _perchOutDistance;
+    private double _perchBackDistance;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AnimalSimulator" /> class.
@@ -110,6 +116,20 @@ public sealed class AnimalSimulator
 
         // Plays the hunting trick and jumps on the cursor.
         Hunt,
+    }
+
+    private enum PerchStep
+    {
+        None,
+
+        // Flies to the top frame of the nearest window.
+        FlyOut,
+
+        // Sits on the frame.
+        Perch,
+
+        // Flies back home.
+        FlyBack,
     }
 
     /// <summary>
@@ -334,6 +354,13 @@ public sealed class AnimalSimulator
             return;
         }
 
+        var perchTarget = ScreenPoint.Zero;
+        if (trick == AnimalTrick.ParrotPerch && !TryGetPerchTarget(input, out perchTarget))
+        {
+            // No window to perch on.
+            return;
+        }
+
         Trick = trick;
         TrickProgress = 0;
         _trickTime = 0;
@@ -348,6 +375,12 @@ public sealed class AnimalSimulator
         else if (trick == AnimalTrick.BunnyHops)
         {
             _trickWalkTarget = GetTrickWalkTarget(input);
+        }
+        else if (trick == AnimalTrick.ParrotPerch)
+        {
+            _perchStep = PerchStep.FlyOut;
+            _trickWalkTarget = perchTarget;
+            _perchOutDistance = Math.Max(1, ScreenPoint.Distance(Position, perchTarget));
         }
     }
 
@@ -373,6 +406,13 @@ public sealed class AnimalSimulator
         }
 
         StartTrick(tricks[_random.Next(tricks.Count)], input);
+        if (Trick == AnimalTrick.None)
+        {
+            // The trick cannot be played now, for example the perch without any windows.
+            _trickCooldown = GetNextTrickInterval();
+            return false;
+        }
+
         return true;
     }
 
@@ -385,6 +425,7 @@ public sealed class AnimalSimulator
 
         Trick = AnimalTrick.None;
         TrickProgress = 0;
+        _perchStep = PerchStep.None;
         _trickCooldown = GetNextTrickInterval();
     }
 
@@ -410,6 +451,10 @@ public sealed class AnimalSimulator
         if (Trick is AnimalTrick.Walk or AnimalTrick.Zoomies)
         {
             (state, isFinished) = UpdateTrickWalk(deltaSeconds, input);
+        }
+        else if (Trick == AnimalTrick.ParrotPerch)
+        {
+            (state, isFinished) = UpdateParrotPerch(deltaSeconds, input);
         }
         else
         {
@@ -492,6 +537,90 @@ public sealed class AnimalSimulator
         }
 
         return (isZoomies ? AnimalAnimationState.Run : AnimalAnimationState.Walk, false);
+    }
+
+    // The nearest window's top frame: the animal perches on the closest point of it with its feet on the frame.
+    private bool TryGetPerchTarget(in AnimalInput input, out ScreenPoint target)
+    {
+        target = ScreenPoint.Zero;
+        if (input.Windows is not { Count: > 0 } windows)
+        {
+            return false;
+        }
+
+        var feet = _options.PerchFootOffset * GetSpriteSize(input);
+        var bestDistance = double.MaxValue;
+        foreach (var window in windows)
+        {
+            if (window.IsEmpty)
+            {
+                continue;
+            }
+
+            var x = Math.Clamp(Position.X, window.Left, window.Right);
+            var offset = new ScreenPoint(x >= Position.X ? feet.X : -feet.X, feet.Y);
+            var candidate = input.Bounds.Clamp(new ScreenPoint(x, window.Top) - offset);
+            var distance = ScreenPoint.Distance(candidate, Position);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                target = candidate;
+            }
+        }
+
+        return bestDistance < double.MaxValue;
+    }
+
+    // Flies to the top frame of the nearest window at the run speed, which for the parrot is the flight,
+    // sits on it for a while and flies back home.
+    private (AnimalAnimationState State, bool IsFinished) UpdateParrotPerch(double deltaSeconds, in AnimalInput input)
+    {
+        if (_perchStep == PerchStep.Perch)
+        {
+            Velocity = ScreenPoint.Zero;
+            FacingRight = input.CursorPosition.X >= Position.X;
+            TrickProgress = 0.4 + (0.2 * Math.Min(1, _trickTime / PerchSeconds));
+            if (_trickTime >= PerchSeconds)
+            {
+                _perchStep = PerchStep.FlyBack;
+                _trickTime = 0;
+                _perchBackDistance = Math.Max(1, ScreenPoint.Distance(Position, input.Bounds.Clamp(_trickWalkOrigin)));
+            }
+
+            return (AnimalAnimationState.Idle, false);
+        }
+
+        var isOut = _perchStep == PerchStep.FlyOut;
+        var target = input.Bounds.Clamp(isOut ? _trickWalkTarget : _trickWalkOrigin);
+        var toTarget = target - Position;
+        var distance = toTarget.Length;
+        var flightSpeed = _options.RunSpeed * Math.Max(0, input.SpeedMultiplier);
+        var covered = 1 - Math.Min(1, distance / (isOut ? _perchOutDistance : _perchBackDistance));
+        TrickProgress = isOut ? 0.4 * covered : 0.6 + (0.4 * covered);
+        if (distance < 1 || flightSpeed <= 0)
+        {
+            Position = target;
+            Velocity = ScreenPoint.Zero;
+            _trickTime = 0;
+            if (!isOut)
+            {
+                return (AnimalAnimationState.Idle, true);
+            }
+
+            _perchStep = PerchStep.Perch;
+            return (AnimalAnimationState.Idle, false);
+        }
+
+        var desired = toTarget.Normalized() * Math.Min(flightSpeed, distance / deltaSeconds);
+        var smoothing = 1 - Math.Exp(-_options.Responsiveness * deltaSeconds);
+        Velocity += (desired - Velocity) * smoothing;
+        Position = input.Bounds.Clamp(Position + (Velocity * deltaSeconds));
+        if (Math.Abs(Velocity.X) > _options.FacingThreshold)
+        {
+            FacingRight = Velocity.X > 0;
+        }
+
+        return (AnimalAnimationState.Run, false);
     }
 
     private void UpdateBunnyHops(in AnimalInput input)

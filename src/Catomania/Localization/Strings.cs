@@ -148,6 +148,8 @@ public static partial class Strings
 
     public static string CatLick => Get();
 
+    public static string ParrotPerch => Get();
+
     public static string AboutCatomania => Get();
 
     public static string Version => Get();

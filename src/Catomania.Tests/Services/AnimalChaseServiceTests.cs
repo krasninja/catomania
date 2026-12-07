@@ -356,6 +356,42 @@ public class AnimalChaseServiceTests
         Assert.Null(host.PendingFrame);
     }
 
+    [Fact]
+    public void Tick_PausedWithTheParrotPerchTrick_ShouldPerchOnAWindowFromTheWindowsList()
+    {
+        // Arrange.
+        var host = new FakeAnimalHost();
+        var windowsList = new StubWindowsList(
+            [new WindowInfo(new ScreenPoint(700, 300), new ScreenSize(400, 300), "A window")]);
+        var options = new AnimalSimulatorOptions
+        {
+            Tricks = [AnimalTrick.ParrotPerch],
+            TrickMinIntervalSeconds = 0.1,
+            TrickMaxIntervalSeconds = 0.1,
+        };
+        var service = CreateService(
+            host,
+            new StubCursorPositionProvider(new ScreenPoint(510, 500)),
+            new AppSettings { Paused = true },
+            options,
+            windowsList);
+
+        // Act. The feet (0, 42) land on the closest top frame point (700, 300).
+        var perch = new ScreenPoint(700, 258);
+        var hasPerched = false;
+        for (var i = 0; i < 1200 && !hasPerched; i++)
+        {
+            service.Tick(1.0 / 60);
+            hasPerched |= host.LastRenderState.Trick == AnimalTrick.ParrotPerch
+                          && host.LastRenderState.State == AnimalAnimationState.Idle
+                          && ScreenPoint.Distance(host.Center, perch) < 1;
+        }
+
+        // Assert.
+        Assert.True(windowsList.Calls > 0, "the windows list should be read");
+        Assert.True(hasPerched, $"the parrot should perch on the window, got {host.Center}");
+    }
+
     private static TimeSpan FromHz(double hertz, int frame) => TimeSpan.FromSeconds(frame / hertz);
 
     private static void FallAsleep(AnimalChaseService service, FakeAnimalHost host)
@@ -374,13 +410,16 @@ public class AnimalChaseServiceTests
     private static AnimalChaseService CreateService(
         FakeAnimalHost host,
         ICursorPositionProvider cursorPositionProvider,
-        AppSettings? settings = null)
+        AppSettings? settings = null,
+        AnimalSimulatorOptions? options = null,
+        IWindowsList? windowsList = null)
     {
         var service = new AnimalChaseService(
             host,
             cursorPositionProvider,
-            new AnimalSimulator(random: new Random(42)),
-            settings ?? new AppSettings());
+            new AnimalSimulator(options, new Random(42)),
+            settings ?? new AppSettings(),
+            windowsList);
         service.Simulator.Teleport(host.GetCenter());
         return service;
     }
@@ -458,6 +497,28 @@ public class AnimalChaseServiceTests
         {
             position = Position;
             return Available;
+        }
+    }
+
+    private sealed class StubWindowsList : IWindowsList
+    {
+        private readonly IReadOnlyList<WindowInfo> _windows;
+
+        public StubWindowsList(IReadOnlyList<WindowInfo> windows)
+        {
+            _windows = windows;
+        }
+
+        public int Calls { get; private set; }
+
+        public string Name => "Stub";
+
+        public bool IsAvailable => true;
+
+        public Task<IReadOnlyList<WindowInfo>> GetWindowsAsync(CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(_windows);
         }
     }
 }

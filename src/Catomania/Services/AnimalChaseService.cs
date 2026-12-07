@@ -27,6 +27,7 @@ public sealed class AnimalChaseService : IDisposable
 
     private const double CursorPositionRefreshSeconds = 1.0 / 15;
     private const double WorkAreasRefreshSeconds = 1;
+    private const double WindowsRefreshSeconds = 2;
     private const double SleepRenderRefreshSeconds = 1.0 / 15;
     private const double SpawnOffsetY = 90;
 
@@ -35,6 +36,7 @@ public sealed class AnimalChaseService : IDisposable
 
     private readonly IAnimalHost _host;
     private readonly ICursorPositionProvider _cursorPositionProvider;
+    private readonly IWindowsList? _windowsList;
     private readonly AnimalSimulator _simulator;
     private readonly AppSettings _settings;
     private readonly Action<TimeSpan> _onAnimationFrame;
@@ -46,12 +48,15 @@ public sealed class AnimalChaseService : IDisposable
     private TimeSpan? _lastTickFrameTime;
 
     private IReadOnlyList<SimulationRect> _workAreas = [];
+    private IReadOnlyList<SimulationRect> _windows = [];
     private SimulationRect _bounds;
     private ScreenPoint _lastCursorPosition;
     private bool _hasCursorPosition;
     private long _lastTickTimestamp;
     private double _cursorPositionRefreshTime = CursorPositionRefreshSeconds;
     private double _workAreasRefreshTime = WorkAreasRefreshSeconds;
+    private double _windowsRefreshTime = WindowsRefreshSeconds;
+    private int _isWindowsRequestInFlight;
     private double _renderRefreshTime;
     private AnimalRenderState _lastRenderState;
     private bool _hasLastRenderState;
@@ -64,16 +69,19 @@ public sealed class AnimalChaseService : IDisposable
     /// <param name="cursorPositionProvider">Cursor position provider.</param>
     /// <param name="simulator">Animal simulator.</param>
     /// <param name="settings">Application settings.</param>
+    /// <param name="windowsList">Shown windows provider, used by the tricks that fly to a window.</param>
     public AnimalChaseService(
         IAnimalHost host,
         ICursorPositionProvider cursorPositionProvider,
         AnimalSimulator simulator,
-        AppSettings settings)
+        AppSettings settings,
+        IWindowsList? windowsList = null)
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _cursorPositionProvider = cursorPositionProvider ?? throw new ArgumentNullException(nameof(cursorPositionProvider));
         _simulator = simulator ?? throw new ArgumentNullException(nameof(simulator));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _windowsList = windowsList;
         _onAnimationFrame = OnAnimationFrame;
         ApplySettings();
     }
@@ -155,6 +163,7 @@ public sealed class AnimalChaseService : IDisposable
     public void Tick(double deltaSeconds)
     {
         RefreshWorkAreas(deltaSeconds);
+        RefreshWindows(deltaSeconds);
         _cursorPositionRefreshTime += deltaSeconds;
         if (_cursorPositionRefreshTime >= CursorPositionRefreshSeconds || _host.IsDragging)
         {
@@ -178,7 +187,8 @@ public sealed class AnimalChaseService : IDisposable
             _settings.Speed.ToMultiplier(),
             _host.IsDragging,
             _settings.Paused,
-            Math.Min(_host.SpriteSize.X, _host.SpriteSize.Y));
+            Math.Min(_host.SpriteSize.X, _host.SpriteSize.Y),
+            _windows);
         if (_pendingTrick != AnimalTrick.None)
         {
             _simulator.StartTrick(_pendingTrick, input);
@@ -218,6 +228,7 @@ public sealed class AnimalChaseService : IDisposable
         }
 
         (_cursorPositionProvider as IDisposable)?.Dispose();
+        (_windowsList as IDisposable)?.Dispose();
     }
 
     private void RequestFrame()
@@ -318,6 +329,47 @@ public sealed class AnimalChaseService : IDisposable
 
         _workAreasRefreshTime = 0;
         _workAreas = _host.GetWorkAreas();
+    }
+
+    // The windows are needed only by the perch trick, which plays while chasing is paused and the animal is awake.
+    private void RefreshWindows(double deltaSeconds)
+    {
+        if (_windowsList == null
+            || !_settings.Paused
+            || _isSleeping
+            || !_simulator.Options.Tricks.Contains(AnimalTrick.ParrotPerch))
+        {
+            return;
+        }
+
+        _windowsRefreshTime += deltaSeconds;
+        if (_windowsRefreshTime < WindowsRefreshSeconds
+            || Interlocked.Exchange(ref _isWindowsRequestInFlight, 1) == 1)
+        {
+            return;
+        }
+
+        _windowsRefreshTime = 0;
+        _ = RefreshWindowsAsync();
+    }
+
+    private async Task RefreshWindowsAsync()
+    {
+        try
+        {
+            // One request at a time, the latest list is used until the next one arrives.
+            var windows = await _windowsList!.GetWindowsAsync();
+            _windows = [.. windows.Select(window => new SimulationRect(
+                window.Position.X, window.Position.Y, window.Size.Width, window.Size.Height))];
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"Catomania: cannot list the shown windows: {e.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _isWindowsRequestInFlight, 0);
+        }
     }
 
     private SimulationRect ComputeBounds(ScreenPoint position)

@@ -88,4 +88,10 @@ public enum AnimalTrick
     /// the prey with the front paws, pleased.
     /// </summary>
     CatHunt,
+
+    /// <summary>
+    /// Parrot only: flies to the top frame of the nearest window, perches on it for a few seconds
+    /// and flies back.
+    /// </summary>
+    ParrotPerch,
 }

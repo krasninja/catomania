@@ -75,6 +75,7 @@
   <data name="Happy" xml:space="preserve"><value>Sauts de joie</value></data>
   <data name="Hunt" xml:space="preserve"><value>Chasse</value></data>
   <data name="CatLick" xml:space="preserve"><value>Se lécher les couilles</value></data>
+  <data name="ParrotPerch" xml:space="preserve"><value>Se percher sur une fenêtre</value></data>
   <data name="AboutCatomania" xml:space="preserve"><value>À propos de Catomania</value></data>
   <data name="Version" xml:space="preserve"><value>Version : {0}</value></data>
   <data name="Platform" xml:space="preserve"><value>Plateforme : {0} ({1})</value></data>

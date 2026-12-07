@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add new option CrossScreenBorders.
 - Cat's new "hunt" trick in pause mode.
 - The cat and Muchi now sometimes hunt the cursor.
+- "Perch on window" trick for parrot.
 
 ## [0.4.2]
 

@@ -577,6 +577,107 @@ public class AnimalSimulatorTests
         Assert.Equal(position, simulator.Position);
     }
 
+    [Fact]
+    public void Update_ParrotPerchTrick_ShouldFlyToTheNearestWindowTopPerchAndFlyBack()
+    {
+        // Arrange. The nearest window is the lower right one, its top frame at y=300.
+        var origin = new ScreenPoint(500, 500);
+        var simulator = CreateSimulator(origin);
+        var input = CreateInput(new ScreenPoint(510, 500), isPaused: true) with
+        {
+            SpriteSize = 100,
+            Windows = [new SimulationRect(1500, 100, 300, 200), new SimulationRect(700, 300, 400, 300)],
+        };
+        simulator.StartTrick(AnimalTrick.ParrotPerch, input);
+        Assert.Equal(AnimalTrick.ParrotPerch, simulator.Trick);
+
+        // The feet (0, 42) land on the closest top frame point (700, 300).
+        var perch = new ScreenPoint(700, 258);
+        var hasFlown = false;
+        var hasPerched = false;
+
+        // Act.
+        for (var elapsed = 0.0; elapsed < 30 && simulator.Trick != AnimalTrick.None; elapsed += Step)
+        {
+            simulator.Update(Step, input);
+            hasFlown |= simulator.State == AnimalAnimationState.Run;
+            hasPerched |= simulator.State == AnimalAnimationState.Idle
+                          && ScreenPoint.Distance(simulator.Position, perch) < 1;
+        }
+
+        // Assert.
+        Assert.True(hasFlown, "should fly to the window");
+        Assert.True(hasPerched, "should perch with the feet on the top frame of the nearest window");
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+        Assert.True(ScreenPoint.Distance(simulator.Position, origin) < 1, $"should fly back, got {simulator.Position}");
+    }
+
+    [Fact]
+    public void Update_ParrotPerchTrickWithoutWindows_ShouldNotPlay()
+    {
+        // Arrange.
+        var position = new ScreenPoint(500, 500);
+        var simulator = CreateSimulator(position, new AnimalSimulatorOptions
+        {
+            Tricks = [AnimalTrick.ParrotPerch],
+            TrickMinIntervalSeconds = 0.1,
+            TrickMaxIntervalSeconds = 0.1,
+        });
+        var input = CreateInput(new ScreenPoint(510, 500), isPaused: true) with { SpriteSize = 100 };
+
+        // Act.
+        simulator.StartTrick(AnimalTrick.ParrotPerch, input);
+        Run(simulator, input, 3);
+
+        // Assert.
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+        Assert.Equal(position, simulator.Position);
+    }
+
+    [Fact]
+    public void Update_ParrotPerchTrickDragged_ShouldCancelTheFlight()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(500, 500));
+        var input = CreateInput(new ScreenPoint(510, 500), isPaused: true) with
+        {
+            SpriteSize = 100,
+            Windows = [new SimulationRect(700, 300, 400, 300)],
+        };
+        simulator.StartTrick(AnimalTrick.ParrotPerch, input);
+        Run(simulator, input, 0.3);
+        Assert.Equal(AnimalTrick.ParrotPerch, simulator.Trick);
+
+        // Act.
+        simulator.Update(Step, input with { IsDragging = true });
+
+        // Assert.
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+        Assert.Equal(AnimalAnimationState.Dragged, simulator.State);
+    }
+
+    [Fact]
+    public void Update_ParrotPerchTrickUnpaused_ShouldStopTheTrickAndChaseTheCursor()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(500, 500));
+        var input = CreateInput(new ScreenPoint(1500, 500), isPaused: true) with
+        {
+            SpriteSize = 100,
+            Windows = [new SimulationRect(700, 300, 400, 300)],
+        };
+        simulator.StartTrick(AnimalTrick.ParrotPerch, input);
+        Run(simulator, input, 0.3);
+        Assert.Equal(AnimalTrick.ParrotPerch, simulator.Trick);
+
+        // Act.
+        Run(simulator, input with { IsPaused = false }, 0.3);
+
+        // Assert.
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+        Assert.True(simulator.Position.X > 500, $"should chase the cursor, got {simulator.Position.X}");
+    }
+
     private static AnimalSimulatorOptions CreatePounceOptions(double chance = 1) => new()
     {
         TrickDurations = new Dictionary<AnimalTrick, double> { [AnimalTrick.CatHunt] = 2 },

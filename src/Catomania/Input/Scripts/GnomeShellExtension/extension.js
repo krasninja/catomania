@@ -45,13 +45,14 @@ export default class CatomaniaCursorExtension extends Extension {
     }
 
     // Shown windows in logical stage coordinates together with the logical stage size.
+    // Untitled windows are skipped like on the other platforms: they are usually invisible helpers.
     GetWindows() {
         const windows = global.get_window_actors()
             .map(actor => actor.meta_window)
-            .filter(window => window.showing_on_its_workspace())
+            .filter(window => window.showing_on_its_workspace() && window.get_title())
             .map(window => {
                 const rect = window.get_frame_rect();
-                return [rect.x, rect.y, rect.width, rect.height, window.get_title() || ''];
+                return [rect.x, rect.y, rect.width, rect.height, window.get_title()];
             });
         const [width, height] = global.display.get_size();
         return [windows, width, height];

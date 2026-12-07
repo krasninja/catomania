@@ -104,7 +104,8 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
             GetScreenBounds);
         _animalView.Animal = Animal.Create(_settings);
         _simulator = new AnimalSimulator(_animalView.Animal.CreateSimulatorOptions());
-        _chaseService = new AnimalChaseService(this, _cursorPositionProvider, _simulator, _settings);
+        _chaseService = new AnimalChaseService(
+            this, _cursorPositionProvider, _simulator, _settings, WindowsListFactory.CreateDefault(GetScreenBounds));
 
         _updateCheckTimer = new DispatcherTimer { Interval = FirstUpdateCheckDelay };
         _updateCheckTimer.Tick += OnUpdateCheckTimerTick;
@@ -569,6 +570,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         AnimalTrick.Happy => Strings.Happy,
         AnimalTrick.MuchiHunt or AnimalTrick.CatHunt => Strings.Hunt,
         AnimalTrick.CatLick => Strings.CatLick,
+        AnimalTrick.ParrotPerch => Strings.ParrotPerch,
         _ => trick.ToString(),
     };
 #endif

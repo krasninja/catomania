@@ -142,6 +142,12 @@ public sealed class AnimalSimulatorOptions
     public PounceOptions? Pounce { get; set; }
 
     /// <summary>
+    /// Gets or sets the offset from the animal center to its feet when it perches on the top frame of a window,
+    /// as a fraction of the sprite size, for the animal facing right. Used by <see cref="AnimalTrick.ParrotPerch" />.
+    /// </summary>
+    public ScreenPoint PerchFootOffset { get; set; } = new(0, 0.42);
+
+    /// <summary>
     /// Gets or sets the maximum processed time step in seconds, protects from jumps after a suspend.
     /// </summary>
     public double MaxDeltaSeconds { get; set; } = 0.1;

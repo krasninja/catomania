@@ -25,7 +25,9 @@ function isOnCurrentDesktop(window) {
 var windows = workspace.windowList ? workspace.windowList() : workspace.clientList();
 for (var i = 0; i < windows.length; i++) {
     var window = windows[i];
-    if (window.specialWindow || window.minimized || !isOnCurrentDesktop(window)) {
+
+    // Untitled windows are skipped like on the other platforms: they are usually invisible helpers.
+    if (window.specialWindow || window.minimized || !window.caption || !isOnCurrentDesktop(window)) {
         continue;
     }
     var geometry = window.frameGeometry;

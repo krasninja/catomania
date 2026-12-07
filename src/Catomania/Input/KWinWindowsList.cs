@@ -81,7 +81,8 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
 
     /// <summary>
     /// Read the <see cref="AddWindowMethod" /> arguments: the window frame geometry and title.
-    /// KWin 5 sends integers, KWin 6 sends doubles.
+    /// KWin sends every whole number as an integer and every fractional one as a double, so the
+    /// geometry signature mixes <c>i</c> and <c>d</c> freely.
     /// </summary>
     /// <param name="message">Method call message.</param>
     /// <param name="window">Window in logical coordinates.</param>
@@ -90,7 +91,7 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
     {
         window = null!;
         var signature = message.SignatureAsString;
-        if (signature is not ("iiiis" or "dddds"))
+        if (signature.Length != 5 || signature[4] != 's' || !IsNumberSignature(signature))
         {
             return false;
         }
@@ -99,7 +100,7 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
         var values = new double[4];
         for (var i = 0; i < values.Length; i++)
         {
-            values[i] = signature[0] == 'i' ? reader.ReadInt32() : reader.ReadDouble();
+            values[i] = signature[i] == 'i' ? reader.ReadInt32() : reader.ReadDouble();
         }
 
         var title = reader.ReadString();
@@ -117,7 +118,7 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
     {
         bounds = SimulationRect.Empty;
         var signature = message.SignatureAsString;
-        if (signature is not ("iiii" or "dddd"))
+        if (signature.Length != 4 || !IsNumberSignature(signature))
         {
             return false;
         }
@@ -126,10 +127,24 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
         var values = new double[4];
         for (var i = 0; i < values.Length; i++)
         {
-            values[i] = signature[0] == 'i' ? reader.ReadInt32() : reader.ReadDouble();
+            values[i] = signature[i] == 'i' ? reader.ReadInt32() : reader.ReadDouble();
         }
 
         bounds = new SimulationRect(values[0], values[1], values[2], values[3]);
+        return true;
+    }
+
+    // The first four arguments are numbers, each an integer or a double independently of the others.
+    private static bool IsNumberSignature(string signature)
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            if (signature[i] is not ('i' or 'd'))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
