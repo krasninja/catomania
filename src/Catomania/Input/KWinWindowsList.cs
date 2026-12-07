@@ -80,7 +80,7 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
     }
 
     /// <summary>
-    /// Read the <see cref="AddWindowMethod" /> arguments: the window frame geometry and title.
+    /// Read the <see cref="AddWindowMethod" /> arguments: the window frame geometry, title and owner process id.
     /// KWin sends every whole number as an integer and every fractional one as a double, so the
     /// geometry signature mixes <c>i</c> and <c>d</c> freely.
     /// </summary>
@@ -91,7 +91,10 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
     {
         window = null!;
         var signature = message.SignatureAsString;
-        if (signature.Length != 5 || signature[4] != 's' || !IsNumberSignature(signature))
+        if (signature.Length != 6
+            || signature[4] != 's'
+            || signature[5] is not ('i' or 'd')
+            || !IsNumberSignature(signature))
         {
             return false;
         }
@@ -104,7 +107,9 @@ public sealed class KWinWindowsList : IWindowsList, IDisposable
         }
 
         var title = reader.ReadString();
-        window = new WindowInfo(new ScreenPoint(values[0], values[1]), new ScreenSize(values[2], values[3]), title);
+        var processId = signature[5] == 'i' ? reader.ReadInt32() : (int)reader.ReadDouble();
+        window = new WindowInfo(
+            new ScreenPoint(values[0], values[1]), new ScreenSize(values[2], values[3]), title, processId);
         return true;
     }
 

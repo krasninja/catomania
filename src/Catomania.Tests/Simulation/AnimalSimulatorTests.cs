@@ -578,7 +578,7 @@ public class AnimalSimulatorTests
     }
 
     [Fact]
-    public void Update_ParrotPerchTrick_ShouldFlyToTheNearestWindowTopPerchAndFlyBack()
+    public void Update_ParrotPerchTrick_ShouldFlyToTheNearestWindowTopAndStayThere()
     {
         // Arrange. The nearest window is the lower right one, its top frame at y=300.
         var origin = new ScreenPoint(500, 500);
@@ -609,7 +609,15 @@ public class AnimalSimulatorTests
         Assert.True(hasFlown, "should fly to the window");
         Assert.True(hasPerched, "should perch with the feet on the top frame of the nearest window");
         Assert.Equal(AnimalTrick.None, simulator.Trick);
-        Assert.True(ScreenPoint.Distance(simulator.Position, origin) < 1, $"should fly back, got {simulator.Position}");
+        Assert.True(ScreenPoint.Distance(simulator.Position, perch) < 1, $"should stay on the window, got {simulator.Position}");
+
+        // Still there a while after the trick, chasing is paused.
+        for (var elapsed = 0.0; elapsed < 2; elapsed += Step)
+        {
+            simulator.Update(Step, input);
+        }
+
+        Assert.True(ScreenPoint.Distance(simulator.Position, perch) < 1, $"should not fly back, got {simulator.Position}");
     }
 
     [Fact]

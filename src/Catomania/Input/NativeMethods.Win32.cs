@@ -55,6 +55,9 @@ internal static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool GetWindowRect(IntPtr window, out Win32Rect rect);
 
+    [DllImport(Win32LibraryName)]
+    internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
     [DllImport(DwmLibraryName)]
     internal static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 

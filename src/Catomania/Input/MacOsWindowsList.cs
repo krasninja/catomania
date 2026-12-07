@@ -38,6 +38,7 @@ public sealed class MacOsWindowsList : IWindowsList
         var boundsKey = IntPtr.Zero;
         var nameKey = IntPtr.Zero;
         var ownerKey = IntPtr.Zero;
+        var processIdKey = IntPtr.Zero;
         try
         {
             list = NativeMethods.CGWindowListCopyWindowInfo(OnScreenOnly | ExcludeDesktopElements, 0);
@@ -50,6 +51,7 @@ public sealed class MacOsWindowsList : IWindowsList
             boundsKey = CreateKey("kCGWindowBounds");
             nameKey = CreateKey("kCGWindowName");
             ownerKey = CreateKey("kCGWindowOwnerName");
+            processIdKey = CreateKey("kCGWindowOwnerPID");
 
             var windows = new List<WindowInfo>();
             var count = (long)NativeMethods.CFArrayGetCount(list);
@@ -57,7 +59,7 @@ public sealed class MacOsWindowsList : IWindowsList
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var entry = NativeMethods.CFArrayGetValueAtIndex(list, (IntPtr)i);
-                if (TryGetWindow(entry, layerKey, boundsKey, nameKey, ownerKey, out var info))
+                if (TryGetWindow(entry, layerKey, boundsKey, nameKey, ownerKey, processIdKey, out var info))
                 {
                     windows.Add(info);
                 }
@@ -76,11 +78,18 @@ public sealed class MacOsWindowsList : IWindowsList
             Release(boundsKey);
             Release(nameKey);
             Release(ownerKey);
+            Release(processIdKey);
         }
     }
 
     private static bool TryGetWindow(
-        IntPtr entry, IntPtr layerKey, IntPtr boundsKey, IntPtr nameKey, IntPtr ownerKey, out WindowInfo info)
+        IntPtr entry,
+        IntPtr layerKey,
+        IntPtr boundsKey,
+        IntPtr nameKey,
+        IntPtr ownerKey,
+        IntPtr processIdKey,
+        out WindowInfo info)
     {
         info = null!;
         var layerNumber = NativeMethods.CFDictionaryGetValue(entry, layerKey);
@@ -112,10 +121,18 @@ public sealed class MacOsWindowsList : IWindowsList
             return false;
         }
 
+        var processIdNumber = NativeMethods.CFDictionaryGetValue(entry, processIdKey);
+        if (processIdNumber == IntPtr.Zero
+            || !NativeMethods.CFNumberGetValue(processIdNumber, SInt32NumberType, out var processId))
+        {
+            processId = 0;
+        }
+
         info = new WindowInfo(
             new ScreenPoint(rect.Origin.X, rect.Origin.Y),
             new ScreenSize(rect.Size.Width, rect.Size.Height),
-            title);
+            title,
+            processId);
         return true;
     }
 

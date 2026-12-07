@@ -120,8 +120,32 @@ public sealed class X11WindowsList : IWindowsList
             return false;
         }
 
-        info = new WindowInfo(new ScreenPoint(x, y), new ScreenSize(width, height), title);
+        info = new WindowInfo(new ScreenPoint(x, y), new ScreenSize(width, height), title, ReadProcessId(display, window));
         return true;
+    }
+
+    // The _NET_WM_PID set by the client, 0 when it is not set.
+    private static int ReadProcessId(IntPtr display, IntPtr window)
+    {
+        var netWmPid = InternAtom(display, "_NET_WM_PID");
+        if (netWmPid == IntPtr.Zero
+            || NativeMethods.XGetWindowProperty(
+                display, window, netWmPid, IntPtr.Zero, new IntPtr(1), false, IntPtr.Zero,
+                out _, out var format, out var count, out _, out var data) != 0
+            || data == IntPtr.Zero)
+        {
+            return 0;
+        }
+
+        try
+        {
+            // Format 32 items are native longs, not 32 bit integers.
+            return format == 32 && (long)count > 0 ? (int)Marshal.ReadIntPtr(data) : 0;
+        }
+        finally
+        {
+            NativeMethods.XFree(data);
+        }
     }
 
     private static bool IsDesktopOrDock(IntPtr display, IntPtr window)

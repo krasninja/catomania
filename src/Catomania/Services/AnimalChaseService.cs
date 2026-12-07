@@ -358,9 +358,12 @@ public sealed class AnimalChaseService : IDisposable
         try
         {
             // One request at a time, the latest list is used until the next one arrives.
+            // The own windows are skipped: the animal window is always the nearest one.
             var windows = await _windowsList!.GetWindowsAsync();
-            _windows = [.. windows.Select(window => new SimulationRect(
-                window.Position.X, window.Position.Y, window.Size.Width, window.Size.Height))];
+            _windows = [.. windows
+                .Where(window => window.ProcessId != Environment.ProcessId)
+                .Select(window => new SimulationRect(
+                    window.Position.X, window.Position.Y, window.Size.Width, window.Size.Height))];
         }
         catch (Exception e)
         {

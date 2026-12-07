@@ -41,10 +41,12 @@ public sealed class Win32WindowsList : IWindowsList
                         var title = ReadTitle(window);
                         if (title.Length > 0)
                         {
+                            NativeMethods.GetWindowThreadProcessId(window, out var processId);
                             windows.Add(new WindowInfo(
                                 new ScreenPoint(bounds.Left, bounds.Top),
                                 new ScreenSize(bounds.Right - bounds.Left, bounds.Bottom - bounds.Top),
-                                title));
+                                title,
+                                (int)processId));
                         }
                     }
 

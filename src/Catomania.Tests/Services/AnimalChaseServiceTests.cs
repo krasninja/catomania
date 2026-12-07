@@ -392,6 +392,44 @@ public class AnimalChaseServiceTests
         Assert.True(hasPerched, $"the parrot should perch on the window, got {host.Center}");
     }
 
+    [Fact]
+    public void Tick_PausedWithTheParrotPerchTrick_ShouldNotPerchOnTheOwnWindows()
+    {
+        // Arrange. The own animal window around the parrot is much closer than the other window.
+        var host = new FakeAnimalHost();
+        var windowsList = new StubWindowsList(
+        [
+            new WindowInfo(new ScreenPoint(460, 540), new ScreenSize(100, 100), "Catomania", Environment.ProcessId),
+            new WindowInfo(new ScreenPoint(700, 300), new ScreenSize(400, 300), "A window", Environment.ProcessId + 1),
+        ]);
+        var options = new AnimalSimulatorOptions
+        {
+            Tricks = [AnimalTrick.ParrotPerch],
+            TrickMinIntervalSeconds = 0.1,
+            TrickMaxIntervalSeconds = 0.1,
+        };
+        var service = CreateService(
+            host,
+            new StubCursorPositionProvider(new ScreenPoint(510, 500)),
+            new AppSettings { Paused = true },
+            options,
+            windowsList);
+
+        // Act. The feet (0, 42) land on the closest top frame point of the other window (700, 300).
+        var perch = new ScreenPoint(700, 258);
+        var hasPerched = false;
+        for (var i = 0; i < 1200 && !hasPerched; i++)
+        {
+            service.Tick(1.0 / 60);
+            hasPerched |= host.LastRenderState.Trick == AnimalTrick.ParrotPerch
+                          && host.LastRenderState.State == AnimalAnimationState.Idle
+                          && ScreenPoint.Distance(host.Center, perch) < 1;
+        }
+
+        // Assert.
+        Assert.True(hasPerched, $"the parrot should perch on the other window, got {host.Center}");
+    }
+
     private static TimeSpan FromHz(double hertz, int frame) => TimeSpan.FromSeconds(frame / hertz);
 
     private static void FallAsleep(AnimalChaseService service, FakeAnimalHost host)

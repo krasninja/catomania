@@ -90,8 +90,8 @@ public enum AnimalTrick
     CatHunt,
 
     /// <summary>
-    /// Parrot only: flies to the top frame of the nearest window, perches on it for a few seconds
-    /// and flies back.
+    /// Parrot only: flies to the top frame of the nearest window and perches on it, staying there
+    /// after the trick.
     /// </summary>
     ParrotPerch,
 }

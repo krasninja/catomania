@@ -8,4 +8,5 @@ namespace Catomania.Abstractions;
 /// <param name="Position">Top-left corner of the window in physical screen pixels.</param>
 /// <param name="Size">Window size in physical screen pixels.</param>
 /// <param name="Title">Window title.</param>
-public sealed record WindowInfo(ScreenPoint Position, ScreenSize Size, string Title);
+/// <param name="ProcessId">Identifier of the process that owns the window, 0 when it is unknown.</param>
+public sealed record WindowInfo(ScreenPoint Position, ScreenSize Size, string Title, int ProcessId = 0);

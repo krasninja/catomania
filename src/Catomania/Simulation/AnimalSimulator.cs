@@ -85,7 +85,6 @@ public sealed class AnimalSimulator
     private ScreenPoint _pounceTo;
     private PerchStep _perchStep;
     private double _perchOutDistance;
-    private double _perchBackDistance;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AnimalSimulator" /> class.
@@ -127,9 +126,6 @@ public sealed class AnimalSimulator
 
         // Sits on the frame.
         Perch,
-
-        // Flies back home.
-        FlyBack,
     }
 
     /// <summary>
@@ -572,41 +568,27 @@ public sealed class AnimalSimulator
     }
 
     // Flies to the top frame of the nearest window at the run speed, which for the parrot is the flight,
-    // sits on it for a while and flies back home.
+    // sits on it for a while and stays there: the next tricks and the chase start from the window.
     private (AnimalAnimationState State, bool IsFinished) UpdateParrotPerch(double deltaSeconds, in AnimalInput input)
     {
         if (_perchStep == PerchStep.Perch)
         {
             Velocity = ScreenPoint.Zero;
             FacingRight = input.CursorPosition.X >= Position.X;
-            TrickProgress = 0.4 + (0.2 * Math.Min(1, _trickTime / PerchSeconds));
-            if (_trickTime >= PerchSeconds)
-            {
-                _perchStep = PerchStep.FlyBack;
-                _trickTime = 0;
-                _perchBackDistance = Math.Max(1, ScreenPoint.Distance(Position, input.Bounds.Clamp(_trickWalkOrigin)));
-            }
-
-            return (AnimalAnimationState.Idle, false);
+            TrickProgress = 0.5 + (0.5 * Math.Min(1, _trickTime / PerchSeconds));
+            return (AnimalAnimationState.Idle, _trickTime >= PerchSeconds);
         }
 
-        var isOut = _perchStep == PerchStep.FlyOut;
-        var target = input.Bounds.Clamp(isOut ? _trickWalkTarget : _trickWalkOrigin);
+        var target = input.Bounds.Clamp(_trickWalkTarget);
         var toTarget = target - Position;
         var distance = toTarget.Length;
         var flightSpeed = _options.RunSpeed * Math.Max(0, input.SpeedMultiplier);
-        var covered = 1 - Math.Min(1, distance / (isOut ? _perchOutDistance : _perchBackDistance));
-        TrickProgress = isOut ? 0.4 * covered : 0.6 + (0.4 * covered);
+        TrickProgress = 0.5 * (1 - Math.Min(1, distance / _perchOutDistance));
         if (distance < 1 || flightSpeed <= 0)
         {
             Position = target;
             Velocity = ScreenPoint.Zero;
             _trickTime = 0;
-            if (!isOut)
-            {
-                return (AnimalAnimationState.Idle, true);
-            }
-
             _perchStep = PerchStep.Perch;
             return (AnimalAnimationState.Idle, false);
         }

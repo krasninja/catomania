@@ -40,7 +40,8 @@ for (var i = 0; i < windows.length; i++) {
         geometry.y,
         geometry.width,
         geometry.height,
-        window.caption || "");
+        window.caption || "",
+        window.pid || 0);
 }
 var screen = workspace.virtualScreenGeometry;
 callDBus(

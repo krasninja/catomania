@@ -74,12 +74,14 @@ public sealed class GnomeShellWindowsList : IWindowsList, IDisposable
     }
 
     /// <summary>
-    /// Read the <c>GetWindows</c> reply: the shown windows and the logical stage size.
+    /// Read the <c>GetWindows</c> reply: the shown windows with the owner process ids and the logical stage size.
+    /// An extension installed by an older version reports no process ids until GNOME Shell reloads it.
     /// </summary>
     /// <param name="message">Reply message.</param>
     /// <returns>Windows in logical coordinates and the logical stage bounds.</returns>
     internal static (List<WindowInfo> Windows, SimulationRect Bounds) ReadWindows(Message message)
     {
+        var hasProcessId = message.SignatureAsString.StartsWith("a(iiisi)", StringComparison.Ordinal);
         var reader = message.GetBodyReader();
         var windows = new List<WindowInfo>();
         var arrayEnd = reader.ReadArrayStart(DBusType.Struct);
@@ -91,9 +93,10 @@ public sealed class GnomeShellWindowsList : IWindowsList, IDisposable
             var width = reader.ReadInt32();
             var height = reader.ReadInt32();
             var title = reader.ReadString();
+            var processId = hasProcessId ? reader.ReadInt32() : 0;
             if (width > 0 && height > 0)
             {
-                windows.Add(new WindowInfo(new ScreenPoint(x, y), new ScreenSize(width, height), title));
+                windows.Add(new WindowInfo(new ScreenPoint(x, y), new ScreenSize(width, height), title, processId));
             }
         }
 
