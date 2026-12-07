@@ -14,6 +14,11 @@ const INTERFACE_XML = `
       <arg type="i" direction="out" name="width"/>
       <arg type="i" direction="out" name="height"/>
     </method>
+    <method name="GetWindows">
+      <arg type="a(iiis)" direction="out" name="windows"/>
+      <arg type="i" direction="out" name="width"/>
+      <arg type="i" direction="out" name="height"/>
+    </method>
   </interface>
 </node>`;
 
@@ -37,5 +42,18 @@ export default class CatomaniaCursorExtension extends Extension {
         const [x, y] = global.get_pointer();
         const [width, height] = global.display.get_size();
         return [x, y, width, height];
+    }
+
+    // Shown windows in logical stage coordinates together with the logical stage size.
+    GetWindows() {
+        const windows = global.get_window_actors()
+            .map(actor => actor.meta_window)
+            .filter(window => window.showing_on_its_workspace())
+            .map(window => {
+                const rect = window.get_frame_rect();
+                return [rect.x, rect.y, rect.width, rect.height, window.get_title() || ''];
+            });
+        const [width, height] = global.display.get_size();
+        return [windows, width, height];
     }
 }

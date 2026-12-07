@@ -35,6 +35,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
     <EmbeddedResource Include="Input\Scripts\kwin-cursor.js" LogicalName="Catomania.Input.Scripts.kwin-cursor.js" />
+    <EmbeddedResource Include="Input\Scripts\kwin-windows.js" LogicalName="Catomania.Input.Scripts.kwin-windows.js" />
     <EmbeddedResource Include="Input\Scripts\GnomeShellExtension\*" LogicalName="Catomania.Input.Scripts.GnomeShellExtension.%(Filename)%(Extension)" />
   </ItemGroup>
 

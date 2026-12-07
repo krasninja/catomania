@@ -101,6 +101,25 @@ public sealed class GnomeShellCursorPositionProvider : CompositorCursorPositionP
     /// <inheritdoc />
     protected override async Task StartAsync(DBusConnection connection)
     {
+        var (isInstalled, isEnabled) = await InstallAndEnableExtensionAsync(connection).ConfigureAwait(false);
+        if (isInstalled || !isEnabled)
+        {
+            Console.Error.WriteLine(
+                $"""
+                 Catomania: the GNOME Shell extension {ExtensionUuid} is installed.
+                 If the animal does not follow the cursor, log out and back in, then make sure the extension
+                 is enabled in the Extensions application.
+                 """);
+        }
+    }
+
+    /// <summary>
+    /// Install the extension files when missing or outdated and enable it over D-Bus.
+    /// </summary>
+    /// <param name="connection">Connected session bus.</param>
+    /// <returns>Whether the files were written and whether the extension is enabled.</returns>
+    internal static async Task<(bool IsInstalled, bool IsEnabled)> InstallAndEnableExtensionAsync(DBusConnection connection)
+    {
         var isInstalled = InstallExtension(GetExtensionDirectoryPath());
 
         bool isEnabled;
@@ -118,15 +137,7 @@ public sealed class GnomeShellCursorPositionProvider : CompositorCursorPositionP
             isEnabled = false;
         }
 
-        if (isInstalled || !isEnabled)
-        {
-            Console.Error.WriteLine(
-                $"""
-                 Catomania: the GNOME Shell extension {ExtensionUuid} is installed.
-                 If the animal does not follow the cursor, log out and back in, then make sure the extension
-                 is enabled in the Extensions application.
-                 """);
-        }
+        return (isInstalled, isEnabled);
     }
 
     /// <inheritdoc />

@@ -59,6 +59,28 @@ public abstract class CompositorCursorPositionProvider : ICursorPositionProvider
             screenBounds.Y + ((logicalPosition.Y - logicalBounds.Y) * screenBounds.Height / logicalBounds.Height));
     }
 
+    /// <summary>
+    /// Scale the logical compositor rectangle to the screen pixels.
+    /// </summary>
+    /// <param name="logicalRect">Rectangle in logical coordinates.</param>
+    /// <param name="logicalBounds">Bounds of all screens in logical coordinates.</param>
+    /// <param name="screenBounds">Bounds of all screens in physical pixels.</param>
+    /// <returns>Rectangle in physical pixels.</returns>
+    public static SimulationRect MapToScreen(SimulationRect logicalRect, SimulationRect logicalBounds, SimulationRect screenBounds)
+    {
+        if (logicalBounds.IsEmpty || screenBounds.IsEmpty)
+        {
+            return logicalRect;
+        }
+
+        var position = MapToScreen(new ScreenPoint(logicalRect.X, logicalRect.Y), logicalBounds, screenBounds);
+        return new SimulationRect(
+            position.X,
+            position.Y,
+            logicalRect.Width * screenBounds.Width / logicalBounds.Width,
+            logicalRect.Height * screenBounds.Height / logicalBounds.Height);
+    }
+
     /// <inheritdoc />
     public bool TryGetPosition(out ScreenPoint position)
     {
@@ -194,7 +216,7 @@ public abstract class CompositorCursorPositionProvider : ICursorPositionProvider
     /// <param name="member">Method name.</param>
     /// <param name="arguments">String arguments.</param>
     /// <returns>Message.</returns>
-    protected static MessageBuffer CreateMethodCall(
+    protected internal static MessageBuffer CreateMethodCall(
         DBusConnection connection,
         string destination,
         string path,
