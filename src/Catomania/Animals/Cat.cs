@@ -172,6 +172,15 @@ public sealed class Cat : Animal
             [AnimalTrick.CatLick] = LickDurationSeconds,
             [AnimalTrick.CatHunt] = HuntDurationSeconds,
         },
+
+        // Lands with the front paws pinning the cursor.
+        Pounce = new PounceOptions
+        {
+            Trick = AnimalTrick.CatHunt,
+            TakeoffProgress = HuntPounceStart,
+            LandingProgress = HuntLandingEnd,
+            PawOffset = new ScreenPoint(0.27, 0.42),
+        },
     };
 
     /// <inheritdoc />

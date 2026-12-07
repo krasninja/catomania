@@ -10,6 +10,7 @@ namespace Catomania.Tests.Simulation;
 public class AnimalSimulatorTests
 {
     private const double Step = 1.0 / 60;
+    private const double PounceSpriteSize = 100;
 
     private static readonly SimulationRect Bounds = new(0, 0, 2000, 1000);
 
@@ -574,5 +575,176 @@ public class AnimalSimulatorTests
         // Assert.
         Assert.Equal(AnimalTrick.None, simulator.Trick);
         Assert.Equal(position, simulator.Position);
+    }
+
+    private static AnimalSimulatorOptions CreatePounceOptions(double chance = 1) => new()
+    {
+        TrickDurations = new Dictionary<AnimalTrick, double> { [AnimalTrick.CatHunt] = 2 },
+        Pounce = new PounceOptions
+        {
+            Trick = AnimalTrick.CatHunt,
+            Chance = chance,
+            TakeoffProgress = 0.5,
+            LandingProgress = 0.75,
+            PawOffset = new ScreenPoint(0.3, 0.4),
+        },
+    };
+
+    private static AnimalInput CreatePounceInput(ScreenPoint cursorPosition, bool isPaused = false)
+        => new(cursorPosition, Bounds, IsPaused: isPaused, SpriteSize: PounceSpriteSize);
+
+    // Runs until the animal crouches to hunt and a bit more, but not up to the leap.
+    private static void RunUntilTheHunt(AnimalSimulator simulator, AnimalInput input)
+    {
+        for (var elapsed = 0.0; elapsed < 10 && simulator.Trick == AnimalTrick.None; elapsed += Step)
+        {
+            simulator.Update(Step, input);
+        }
+
+        Run(simulator, input, 0.3);
+        Assert.Equal(AnimalTrick.CatHunt, simulator.Trick);
+        Assert.InRange(simulator.TrickProgress, 0.01, 0.49);
+    }
+
+    [Fact]
+    public void Update_PounceChase_ShouldRunSneakStopHuntAndJumpOnTheCursor()
+    {
+        // Arrange.
+        var options = CreatePounceOptions();
+        var simulator = CreateSimulator(new ScreenPoint(200, 500), options);
+        var cursor = new ScreenPoint(1500, 500);
+        var input = CreatePounceInput(cursor);
+        var landing = new ScreenPoint(1500 - 30, 500 - 40);
+        var hasRun = false;
+        var hasSneaked = false;
+        var huntStart = (ScreenPoint?)null;
+        var hasLeaped = false;
+
+        // Act.
+        for (var elapsed = 0.0; elapsed < 20 && (huntStart == null || simulator.IsPouncing); elapsed += Step)
+        {
+            simulator.Update(Step, input);
+            hasRun |= simulator.State == AnimalAnimationState.Run;
+            hasSneaked |= simulator.State == AnimalAnimationState.Walk
+                && simulator.Velocity.Length <= options.Pounce!.SneakSpeed + 1;
+
+            if (simulator.Trick == AnimalTrick.CatHunt)
+            {
+                Assert.Equal(AnimalAnimationState.Idle, simulator.State);
+                huntStart ??= simulator.Position;
+                hasLeaped |= simulator.Position != huntStart;
+            }
+        }
+
+        // Assert.
+        Assert.True(hasRun, "the animal should run to the far cursor");
+        Assert.True(hasSneaked, "the animal should sneak up on the cursor");
+        Assert.NotNull(huntStart);
+        Assert.InRange(ScreenPoint.Distance(huntStart.Value, landing), 119, 121.5);
+        Assert.True(hasLeaped, "the animal should leap during the hunt");
+        Assert.False(simulator.IsPouncing);
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+        Assert.True(ScreenPoint.Distance(simulator.Position, landing) < 0.5, $"should land on the cursor, got {simulator.Position}");
+        Assert.True(simulator.FacingRight);
+    }
+
+    [Fact]
+    public void Update_PounceChaseToTheLeft_ShouldLandWithThePawsOnTheCursor()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(1500, 500), CreatePounceOptions());
+        var input = CreatePounceInput(new ScreenPoint(600, 500));
+
+        // Act.
+        Run(simulator, input, 20);
+
+        // Assert.
+        Assert.False(simulator.IsPouncing);
+        Assert.False(simulator.FacingRight);
+        Assert.True(
+            ScreenPoint.Distance(simulator.Position, new ScreenPoint(630, 460)) < 0.5,
+            $"should land on the cursor, got {simulator.Position}");
+    }
+
+    [Fact]
+    public void Update_PounceChanceIsZero_ShouldChaseAsUsual()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(200, 500), CreatePounceOptions(chance: 0));
+        var input = CreatePounceInput(new ScreenPoint(1500, 500));
+
+        // Act & assert.
+        for (var elapsed = 0.0; elapsed < 10; elapsed += Step)
+        {
+            simulator.Update(Step, input);
+            Assert.False(simulator.IsPouncing);
+            Assert.Equal(AnimalTrick.None, simulator.Trick);
+        }
+    }
+
+    [Fact]
+    public void Update_NoPounceOptions_ShouldNeverPounce()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(200, 500));
+        var input = CreatePounceInput(new ScreenPoint(1500, 500));
+
+        // Act.
+        Run(simulator, input, 10);
+
+        // Assert.
+        Assert.False(simulator.IsPouncing);
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+    }
+
+    [Fact]
+    public void Update_CursorKeepsMoving_ShouldStopAndWaitBeforeTheHunt()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(500, 500), CreatePounceOptions());
+
+        // Act: the cursor jitters a few pixels a leap away, so the animal stops but does not hunt yet.
+        for (var i = 0; i < 300; i++)
+        {
+            simulator.Update(Step, CreatePounceInput(new ScreenPoint(i % 2 == 0 ? 700 : 710, 500)));
+        }
+
+        // Assert.
+        Assert.True(simulator.IsPouncing);
+        Assert.Equal(AnimalAnimationState.Idle, simulator.State);
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+        Assert.Equal(ScreenPoint.Zero, simulator.Velocity);
+    }
+
+    [Fact]
+    public void Update_CursorGetsAwayDuringTheHunt_ShouldGetUpAndChaseItAgain()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(500, 500), CreatePounceOptions());
+        RunUntilTheHunt(simulator, CreatePounceInput(new ScreenPoint(700, 500)));
+
+        // Act.
+        Run(simulator, CreatePounceInput(new ScreenPoint(1500, 500)), 0.2);
+
+        // Assert.
+        Assert.True(simulator.IsPouncing);
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
+        Assert.Equal(AnimalAnimationState.Run, simulator.State);
+        Assert.True(simulator.Velocity.X > 0);
+    }
+
+    [Fact]
+    public void Update_PausedDuringThePounce_ShouldCancelIt()
+    {
+        // Arrange.
+        var simulator = CreateSimulator(new ScreenPoint(500, 500), CreatePounceOptions());
+        RunUntilTheHunt(simulator, CreatePounceInput(new ScreenPoint(700, 500)));
+
+        // Act.
+        simulator.Update(Step, CreatePounceInput(new ScreenPoint(700, 500), isPaused: true));
+
+        // Assert.
+        Assert.False(simulator.IsPouncing);
+        Assert.Equal(AnimalTrick.None, simulator.Trick);
     }
 }

@@ -759,6 +759,15 @@ public sealed class Muchi : Animal
         {
             [AnimalTrick.MuchiHunt] = HuntDurationSeconds,
         },
+
+        // Lands on the cursor with the front paw at the end of the trick.
+        Pounce = new PounceOptions
+        {
+            Trick = AnimalTrick.MuchiHunt,
+            TakeoffProgress = HuntPounceStart,
+            LandingProgress = 1,
+            PawOffset = new ScreenPoint(0.26, 0.42),
+        },
     };
 
     /// <inheritdoc />

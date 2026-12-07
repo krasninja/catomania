@@ -5,8 +5,9 @@ namespace Catomania.Simulation;
 /// <summary>
 /// Simulates the animal: it walks and runs towards the cursor, stops nearby, idles and falls asleep
 /// when the cursor does not move for a while. While chasing is paused it plays a random trick from time
-/// to time: a short walk, looking around, a hop, a spin, a wiggle and so on. The class is pure logic and knows nothing about
-/// windows and timers, so it can be unit tested.
+/// to time: a short walk, looking around, a hop, a spin, a wiggle and so on. Some animals now and then hunt the cursor
+/// instead of just following it: run, slow down to a sneak, stop, hunt and jump on it, see <see cref="PounceOptions" />.
+/// The class is pure logic and knows nothing about windows and timers, so it can be unit tested.
 /// </summary>
 public sealed class AnimalSimulator
 {
@@ -55,6 +56,12 @@ public sealed class AnimalSimulator
     // Used for the trick walk distance when the sprite size is not known.
     private const double DefaultSpriteSize = 100;
 
+    // The pouncing animal stops and waits for the cursor to stay still this long before it hunts it.
+    private const double PounceWaitSeconds = 0.3;
+
+    // How far the cursor may be from the stop point, in pixels, for the animal to be standing at it.
+    private const double PounceStopTolerance = 1;
+
     private readonly AnimalSimulatorOptions _options;
     private readonly Random _random;
 
@@ -69,6 +76,10 @@ public sealed class AnimalSimulator
     private int _trickWalkLegsLeft;
     private ScreenPoint _trickWalkOrigin;
     private ScreenPoint _trickWalkTarget;
+    private PounceStep _pounceStep;
+    private bool _pounceFacingRight;
+    private ScreenPoint _pounceFrom;
+    private ScreenPoint _pounceTo;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AnimalSimulator" /> class.
@@ -88,6 +99,17 @@ public sealed class AnimalSimulator
         Out,
         Rest,
         Back,
+    }
+
+    private enum PounceStep
+    {
+        None,
+
+        // Runs, sneaks and stops a leap away from the cursor.
+        Approach,
+
+        // Plays the hunting trick and jumps on the cursor.
+        Hunt,
     }
 
     /// <summary>
@@ -142,6 +164,12 @@ public sealed class AnimalSimulator
     public double TrickProgress { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether the animal is on a pounce chase: it sneaks up on the cursor, hunts it and jumps
+    /// on it, see <see cref="AnimalSimulatorOptions.Pounce" />.
+    /// </summary>
+    public bool IsPouncing => _pounceStep != PounceStep.None;
+
+    /// <summary>
     /// Gets the number of seconds the cursor has not been moving.
     /// </summary>
     public double CursorIdleTime => _cursorIdleTime;
@@ -172,6 +200,7 @@ public sealed class AnimalSimulator
 
         if (input.IsDragging)
         {
+            CancelPounce();
             StopTrick();
             State = AnimalAnimationState.Dragged;
             Velocity = ScreenPoint.Zero;
@@ -183,6 +212,19 @@ public sealed class AnimalSimulator
         }
 
         TrackCursorActivity(input.CursorPosition, deltaSeconds);
+
+        // The animal does not chase the paused cursor, and another animal may have been chosen in the middle of a pounce.
+        var pounce = input.IsPaused ? null : _options.Pounce;
+        if (pounce == null || (_pounceStep == PounceStep.Hunt && Trick != pounce.Trick))
+        {
+            CancelPounce();
+        }
+
+        if (_pounceStep == PounceStep.Hunt && pounce != null)
+        {
+            UpdatePounceHunt(deltaSeconds, input, pounce);
+            return;
+        }
 
         if (!input.IsPaused)
         {
@@ -206,6 +248,26 @@ public sealed class AnimalSimulator
         var toTarget = target - Position;
         var distance = toTarget.Length;
         var (state, targetSpeed) = GetTargetMotion(cursorDistance, distance, catchRadius, input);
+
+        // A chase that starts may turn into a pounce chase.
+        if (pounce != null
+            && _pounceStep == PounceStep.None
+            && state is AnimalAnimationState.Walk or AnimalAnimationState.Run
+            && State is not (AnimalAnimationState.Walk or AnimalAnimationState.Run)
+            && _options.TrickDurations.GetValueOrDefault(pounce.Trick) > 0
+            && _random.NextDouble() < pounce.Chance)
+        {
+            _pounceStep = PounceStep.Approach;
+            _pounceFacingRight = input.CursorPosition.X >= Position.X;
+        }
+
+        var isPounceStop = false;
+        if (_pounceStep == PounceStep.Approach && pounce != null)
+        {
+            (target, state, targetSpeed, isPounceStop) = GetPounceApproach(pounce, cursorDistance, input);
+            toTarget = target - Position;
+            distance = toTarget.Length;
+        }
 
         // Do not move faster than needed to reach the target, it prevents jumping over it.
         var speed = Math.Min(targetSpeed, distance / deltaSeconds);
@@ -244,6 +306,12 @@ public sealed class AnimalSimulator
         State = state;
         Phase = WrapPhase(Phase + GetPhaseDelta(state, (Position - previousPosition).Length, deltaSeconds, input));
         UpdateBlink(deltaSeconds, state);
+
+        // Stopped a leap away from the cursor, waits for it to stay still and starts hunting it.
+        if (isPounceStop && pounce != null && Velocity == ScreenPoint.Zero && _cursorIdleTime >= PounceWaitSeconds)
+        {
+            StartPounceHunt(pounce);
+        }
     }
 
     /// <summary>
@@ -472,6 +540,122 @@ public sealed class AnimalSimulator
 
         var target = bounds.Clamp(Position + offset);
         return target;
+    }
+
+    private static double GetSpriteSize(in AnimalInput input) => input.SpriteSize > 0 ? input.SpriteSize : DefaultSpriteSize;
+
+    private static double SmoothStep(double value)
+    {
+        var t = Math.Clamp(value, 0, 1);
+        return t * t * (3 - (2 * t));
+    }
+
+    private (ScreenPoint Target, AnimalAnimationState State, double Speed, bool IsStop) GetPounceApproach(
+        PounceOptions pounce,
+        double cursorDistance,
+        in AnimalInput input)
+    {
+        var spriteSize = GetSpriteSize(input);
+        var landing = GetPounceLanding(pounce, input, spriteSize);
+        var toLanding = landing - Position;
+        var landingDistance = toLanding.Length;
+        var leap = pounce.LeapDistance * spriteSize;
+        if (landingDistance <= leap + PounceStopTolerance)
+        {
+            return (Position, AnimalAnimationState.Idle, 0, true);
+        }
+
+        // Heads for the point a leap away from the landing point: runs or walks there as usual, sneaks when close.
+        var target = input.Bounds.Clamp(landing - (toLanding.Normalized() * leap));
+        var speedMultiplier = Math.Max(0, input.SpeedMultiplier);
+        if (landingDistance <= pounce.SneakDistance * spriteSize)
+        {
+            return (target, AnimalAnimationState.Walk, pounce.SneakSpeed * speedMultiplier, false);
+        }
+
+        return cursorDistance >= _options.RunDistance
+            ? (target, AnimalAnimationState.Run, _options.RunSpeed * speedMultiplier, false)
+            : (target, AnimalAnimationState.Walk, _options.WalkSpeed * speedMultiplier, false);
+    }
+
+    // The animal lands with the front paws on the cursor. It turns to the other side only when the cursor is well
+    // behind it, so it does not turn back and forth when the cursor is right above or below it.
+    private ScreenPoint GetPounceLanding(PounceOptions pounce, in AnimalInput input, double spriteSize)
+    {
+        var paws = pounce.PawOffset * spriteSize;
+        var cursor = input.CursorPosition;
+        if (cursor.X > Position.X + paws.X)
+        {
+            _pounceFacingRight = true;
+        }
+        else if (cursor.X < Position.X - paws.X)
+        {
+            _pounceFacingRight = false;
+        }
+
+        var offset = new ScreenPoint(_pounceFacingRight ? paws.X : -paws.X, paws.Y);
+        return input.Bounds.Clamp(cursor - offset);
+    }
+
+    private void StartPounceHunt(PounceOptions pounce)
+    {
+        _pounceStep = PounceStep.Hunt;
+        Trick = pounce.Trick;
+        TrickProgress = 0;
+        _trickTime = 0;
+        FacingRight = _pounceFacingRight;
+        _pounceFrom = Position;
+        _pounceTo = Position;
+    }
+
+    // The animal hunts the cursor in place, keeping an eye on it, then leaps and lands on it. It gets up and chases
+    // the cursor again if the cursor gets away before the leap.
+    private void UpdatePounceHunt(double deltaSeconds, in AnimalInput input, PounceOptions pounce)
+    {
+        _trickTime += deltaSeconds;
+        var duration = _options.TrickDurations.GetValueOrDefault(Trick);
+        TrickProgress = duration > 0 ? Math.Min(1, _trickTime / duration) : 1;
+        Velocity = ScreenPoint.Zero;
+        if (TrickProgress < pounce.TakeoffProgress)
+        {
+            var spriteSize = GetSpriteSize(input);
+            var landing = GetPounceLanding(pounce, input, spriteSize);
+            if (ScreenPoint.Distance(landing, Position) > pounce.SneakDistance * spriteSize)
+            {
+                StopTrick();
+                _pounceStep = PounceStep.Approach;
+            }
+
+            FacingRight = _pounceFacingRight;
+            _pounceFrom = Position;
+            _pounceTo = landing;
+        }
+        else
+        {
+            // Cannot turn in the air.
+            var flightTime = pounce.LandingProgress - pounce.TakeoffProgress;
+            var flight = flightTime > 0 ? (TrickProgress - pounce.TakeoffProgress) / flightTime : 1;
+            Position = input.Bounds.Clamp(_pounceFrom + ((_pounceTo - _pounceFrom) * SmoothStep(flight)));
+        }
+
+        State = AnimalAnimationState.Idle;
+        Phase = WrapPhase(Phase + GetPhaseDelta(State, 0, deltaSeconds, input));
+        UpdateBlink(deltaSeconds, State);
+        if (_pounceStep == PounceStep.Hunt && _trickTime >= duration)
+        {
+            StopTrick();
+            _pounceStep = PounceStep.None;
+        }
+    }
+
+    private void CancelPounce()
+    {
+        if (_pounceStep == PounceStep.Hunt)
+        {
+            StopTrick();
+        }
+
+        _pounceStep = PounceStep.None;
     }
 
     private double GetNextTrickInterval()

@@ -29,6 +29,20 @@ public sealed class MuchiTests
     }
 
     [Fact]
+    public void CreateSimulatorOptions_Pounce_ShouldHuntOneChaseInFourAndLeapDuringTheHunt()
+    {
+        // Arrange & act.
+        var pounce = new Muchi(MuchiFur.Orange).CreateSimulatorOptions().Pounce;
+
+        // Assert.
+        Assert.NotNull(pounce);
+        Assert.Equal(AnimalTrick.MuchiHunt, pounce.Trick);
+        Assert.Equal(0.25, pounce.Chance);
+        Assert.InRange(pounce.TakeoffProgress, 0.01, pounce.LandingProgress - 0.01);
+        Assert.InRange(pounce.LandingProgress, 0, 1);
+    }
+
+    [Fact]
     public Task Render_Run_UsesTheWalkingPoseNotTheHuntingCrouch()
         => _session.Dispatch(() =>
         {

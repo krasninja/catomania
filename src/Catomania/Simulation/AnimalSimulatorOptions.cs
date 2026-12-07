@@ -136,6 +136,12 @@ public sealed class AnimalSimulatorOptions
         ReadOnlyDictionary<AnimalTrick, double>.Empty;
 
     /// <summary>
+    /// Gets or sets the options of the pounce chase, when the animal now and then hunts the cursor and jumps on it
+    /// instead of just following it. The animal never pounces when it is not set.
+    /// </summary>
+    public PounceOptions? Pounce { get; set; }
+
+    /// <summary>
     /// Gets or sets the maximum processed time step in seconds, protects from jumps after a suspend.
     /// </summary>
     public double MaxDeltaSeconds { get; set; } = 0.1;

@@ -734,6 +734,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         _simulator.Options.RunStrideLength = options.RunStrideLength;
         _simulator.Options.Tricks = options.Tricks;
         _simulator.Options.TrickDurations = options.TrickDurations;
+        _simulator.Options.Pounce = options.Pounce;
         _chaseService.ApplySettings();
     }
 
