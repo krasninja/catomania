@@ -30,6 +30,9 @@ public sealed class Snake : Animal
     private const int DanglingSegments = 20;
     private const int BodyPointCount = BodySegments + 1 + NeckSegments;
 
+    // Size of the Christmas hat per unit of the head radius, so it fits the smaller sleeping head too.
+    private const double HatScale = 0.9 / HeadRadiusX;
+
     private static readonly Color IrisColor = Color.FromUInt32(0xFF5C3A21);
 
     private static readonly IBrush Leaf = new SolidColorBrush(Color.FromUInt32(0xFF9BE15D));
@@ -335,6 +338,12 @@ public sealed class Snake : Animal
 
     private void DrawLeaf(DrawingContext context, Point stemBase, double angle, bool isMirrored = false)
     {
+        // The leaf sprouts where the hat sits, so the hat covers it.
+        if (WearsChristmasHat)
+        {
+            return;
+        }
+
         var mirror = isMirrored ? Matrix.CreateScale(-1, 1) : Matrix.Identity;
         using (context.PushTransform(mirror * Matrix.CreateRotation(angle) * Matrix.CreateTranslation(stemBase.X, stemBase.Y)))
         {
@@ -389,6 +398,9 @@ public sealed class Snake : Animal
             {
                 DrawTongue(context, new Point(radiusX * 0.8, radiusY * 0.4), tongue);
             }
+
+            // The hat sits on the crown, a little back from the eyes, and turns with the head.
+            DrawChristmasHat(context, new Point(-radiusX * 0.06, 3 - radiusY), radiusX * HatScale, 0.1);
         }
     }
 

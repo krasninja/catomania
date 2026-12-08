@@ -212,7 +212,7 @@ public sealed class Cat : Animal
         }
     }
 
-    private static void DrawUpright(DrawingContext context, CatPalette palette, AnimalRenderState state)
+    private void DrawUpright(DrawingContext context, CatPalette palette, AnimalRenderState state)
     {
         var phase = state.Phase;
         var isDragged = state.State == AnimalAnimationState.Dragged;
@@ -302,7 +302,7 @@ public sealed class Cat : Animal
 
     // The cat sits on its rump, sticks the near hind leg up in the air and bends the head down to lick
     // the groin with the eyes closed, the head bobbing with every lick.
-    private static void DrawLicking(DrawingContext context, CatPalette palette, AnimalRenderState state)
+    private void DrawLicking(DrawingContext context, CatPalette palette, AnimalRenderState state)
     {
         var progress = Math.Clamp(state.TrickProgress, 0, 1);
 
@@ -376,7 +376,7 @@ public sealed class Cat : Animal
     // and faster, treading with the hind feet, gathers itself lower and back and pounces: nose up on the way up,
     // stretched out with the front paws reaching forward, nose down on the way down. It lands with the front paws
     // pinning the prey, holds it with a happy face and gets back up.
-    private static void DrawHunting(DrawingContext context, CatPalette palette, AnimalRenderState state)
+    private void DrawHunting(DrawingContext context, CatPalette palette, AnimalRenderState state)
     {
         var pose = GetHuntPose(state.TrickProgress);
         var body = Matrix.CreateTranslation(-Shoulders.X, -Shoulders.Y)
@@ -566,7 +566,7 @@ public sealed class Cat : Animal
         }
     }
 
-    private static void DrawHead(
+    private void DrawHead(
         DrawingContext context,
         CatPalette palette,
         double bob,
@@ -635,6 +635,8 @@ public sealed class Cat : Animal
             context.DrawLine(palette.WhiskerPen, new Point(62, 51), new Point(55.5, 52));
             context.DrawLine(palette.WhiskerPen, new Point(87.5, 48.5), new Point(92.5, 47.3));
             context.DrawLine(palette.WhiskerPen, new Point(87.5, 50.5), new Point(92.5, 51.3));
+
+            DrawChristmasHat(context, new Point(74, 35), 0.8, 0.1);
         }
     }
 
@@ -685,7 +687,7 @@ public sealed class Cat : Animal
         return geometry;
     }
 
-    private static void DrawSleeping(DrawingContext context, CatPalette palette, double phase)
+    private void DrawSleeping(DrawingContext context, CatPalette palette, double phase)
     {
         const double bodyRadiusY = 12;
         var breathe = Math.Sin(phase) * 0.9;
@@ -729,6 +731,8 @@ public sealed class Cat : Animal
             context.DrawGeometry(null, palette.FacePen, SleepingRightEye);
 
             context.DrawGeometry(palette.Nose, null, SleepingNose);
+
+            DrawChristmasHat(context, new Point(28, 63), 0.8, -0.1);
         }
 
         context.DrawEllipse(palette.Belly, palette.OutlinePen, new Point(41, 88), 5.5, 3.5);

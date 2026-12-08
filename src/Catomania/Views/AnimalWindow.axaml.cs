@@ -39,6 +39,12 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     /// </summary>
     public static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(6);
 
+    /// <summary>
+    /// Interval between the checks whether the Christmas season has started or ended, so the hat is put on and taken
+    /// off around midnight, also after the computer wakes up from sleep.
+    /// </summary>
+    public static readonly TimeSpan ChristmasSeasonCheckInterval = TimeSpan.FromMinutes(1);
+
     private static readonly string[] Emotes = ["?", "!", "♥", "♪", "…"];
 
     private readonly AppSettings _settings;
@@ -48,6 +54,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     private readonly MenuItem _furMenuItem;
     private readonly MenuItem _topmostMenuItem;
     private readonly MenuItem _crossScreenBordersMenuItem;
+    private readonly MenuItem _christmasHatMenuItem;
     private readonly MenuItem _launchAtStartupMenuItem;
     private readonly ISystemAutostart? _systemAutostart;
     private readonly FallbackCursorPositionProvider _fallbackCursorPositionProvider = new();
@@ -56,6 +63,8 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     private readonly AnimalChaseService _chaseService;
     private readonly DispatcherTimer _updateCheckTimer;
     private readonly DispatcherTimer _speechBubbleTimer;
+    private readonly DispatcherTimer _christmasSeasonTimer;
+    private readonly TimeProvider _timeProvider;
     private readonly Popup _speechBubble;
     private readonly TextBlock _speechText;
 
@@ -82,10 +91,12 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     /// </summary>
     /// <param name="settings">Application settings.</param>
     /// <param name="systemAutostart">System autostart service, or <c>null</c> if not available.</param>
-    public AnimalWindow(AppSettings settings, ISystemAutostart? systemAutostart = null)
+    /// <param name="timeProvider">Time provider for the Christmas season, the system time is used when not set.</param>
+    public AnimalWindow(AppSettings settings, ISystemAutostart? systemAutostart = null, TimeProvider? timeProvider = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _systemAutostart = systemAutostart;
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         InitializeComponent();
 
@@ -95,6 +106,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         _furMenuItem = this.GetControl<MenuItem>("FurMenuItem");
         _topmostMenuItem = this.GetControl<MenuItem>("TopmostMenuItem");
         _crossScreenBordersMenuItem = this.GetControl<MenuItem>("CrossScreenBordersMenuItem");
+        _christmasHatMenuItem = this.GetControl<MenuItem>("ChristmasHatMenuItem");
         _launchAtStartupMenuItem = this.GetControl<MenuItem>("LaunchAtStartupMenuItem");
         _speechBubble = this.GetControl<Popup>("SpeechBubble");
         _speechText = this.GetControl<TextBlock>("SpeechText");
@@ -112,6 +124,9 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
 
         _speechBubbleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _speechBubbleTimer.Tick += OnSpeechBubbleTimerTick;
+
+        _christmasSeasonTimer = new DispatcherTimer { Interval = ChristmasSeasonCheckInterval };
+        _christmasSeasonTimer.Tick += (_, _) => UpdateChristmasHat();
 
         ApplySettings();
         SyncMenu();
@@ -211,6 +226,13 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
     public void ToggleCrossScreenBorders()
     {
         _settings.CrossScreenBorders = !_settings.CrossScreenBorders;
+        CommitSettings();
+    }
+
+    /// <inheritdoc />
+    public void ToggleChristmasHat()
+    {
+        _settings.ChristmasHat = !_settings.ChristmasHat;
         CommitSettings();
     }
 
@@ -507,6 +529,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         SetCenter(_simulator.Position);
         _chaseService.Start();
         _updateCheckTimer.Start();
+        _christmasSeasonTimer.Start();
     }
 
     private void OnClosed(object? sender, EventArgs e) => DisposeResources();
@@ -521,6 +544,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         _disposed = true;
         _updateCheckTimer.Stop();
         _speechBubbleTimer.Stop();
+        _christmasSeasonTimer.Stop();
         _speechBubble.IsOpen = false;
         _chaseService.Dispose();
         _cursorPositionProvider.Dispose();
@@ -628,6 +652,8 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
 
     private void OnCrossScreenBordersClick(object? sender, RoutedEventArgs e) => ToggleCrossScreenBorders();
 
+    private void OnChristmasHatClick(object? sender, RoutedEventArgs e) => ToggleChristmasHat();
+
     private async void OnLaunchAtStartupClick(object? sender, RoutedEventArgs e) => await ToggleLaunchAtStartupAsync();
 
     private void OnRecenterClick(object? sender, RoutedEventArgs e) => Recenter();
@@ -728,6 +754,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         Height = size;
         Topmost = _settings.AlwaysOnTop;
         _animalView.Animal = Animal.Create(_settings);
+        UpdateChristmasHat();
 
         // Animals take strides of different length, the gait would slide after a switch otherwise.
         // They also have their own tricks, like the capybara song.
@@ -739,6 +766,25 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         _simulator.Options.Pounce = options.Pounce;
         _chaseService.ApplySettings();
     }
+
+    // The hat is worn when it is enabled and today is in the season, checked again every minute.
+    private void UpdateChristmasHat()
+    {
+        var animal = _animalView.Animal;
+        var wearsHat = _settings.ChristmasHat && IsChristmasSeason();
+        if (animal.WearsChristmasHat != wearsHat)
+        {
+            animal.WearsChristmasHat = wearsHat;
+            _animalView.InvalidateVisual();
+        }
+    }
+
+#if DEBUG
+    // Debug only: the "Christmas hat" option works all year, so the hat can be checked without waiting for December.
+    private bool IsChristmasSeason() => true;
+#else
+    private bool IsChristmasSeason() => ChristmasSeason.IsNow(_timeProvider);
+#endif
 
     private void CommitSettings()
     {
@@ -752,6 +798,7 @@ public sealed partial class AnimalWindow : Window, IAnimalHost, IAnimalCommands,
         _pauseMenuItem.IsChecked = _settings.Paused;
         _topmostMenuItem.IsChecked = _settings.AlwaysOnTop;
         _crossScreenBordersMenuItem.IsChecked = _settings.CrossScreenBorders;
+        _christmasHatMenuItem.IsChecked = _settings.ChristmasHat;
         _furMenuItem.IsEnabled = _settings.Animal.HasFurColors();
         _furMenuItem.Header = _settings.Animal.GetFurMenuHeader();
         if (_systemAutostart != null)

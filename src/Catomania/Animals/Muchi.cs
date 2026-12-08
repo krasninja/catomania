@@ -57,6 +57,13 @@ public sealed class Muchi : Animal
 
     private const int BellyUpSleep = 1;
 
+    // The Christmas hat sits between the ears, see DrawHat. The size is in the design space, the angles in radians.
+    private const double HatSize = 0.85;
+    private const double WalkingHatAngle = 0.1;
+    private const double HuntingHatAngle = 0.1;
+    private const double CurledHatAngle = 0.26;
+    private const double BellyUpHatAngle = 2.88;
+
     private static readonly Color OutlineColor = Color.FromUInt32(0xFF000000);
 
     private static readonly ArtSpace Art = new(ArtScale);
@@ -66,6 +73,13 @@ public sealed class Muchi : Animal
     private static readonly Matrix HuntingToDesign = CreateArtToDesign(348, 400);
     private static readonly Matrix CurledToDesign = CreateArtToDesign(349, 461);
     private static readonly Matrix BellyUpToDesign = CreateArtToDesign(379, 452);
+
+    // The middle of the brim of the Christmas hat on the crown in every pose, in the art coordinates.
+    private static readonly Point SittingHatBrim = new(255, 74);
+    private static readonly Point WalkingHatBrim = new(458, 61);
+    private static readonly Point HuntingHatBrim = new(455, 85);
+    private static readonly Point CurledHatBrim = new(495, 85);
+    private static readonly Point BellyUpHatBrim = new(540, 362);
 
     private static readonly IBrush White = new SolidColorBrush(Color.FromUInt32(0xFFFFFFFF));
     private static readonly IBrush Pink = new SolidColorBrush(Color.FromUInt32(0xFFF5CAC1));
@@ -861,6 +875,7 @@ public sealed class Muchi : Animal
                 DrawFace(context, face, state);
                 context.DrawGeometry(Pink, null, InnerEars);
                 context.DrawGeometry(Outline, null, EarRims);
+                DrawHat(context, SittingHatBrim, 0);
             }
         }
     }
@@ -1018,6 +1033,7 @@ public sealed class Muchi : Animal
                 context.DrawGeometry(Pink, null, WalkingInnerEar);
                 context.DrawGeometry(Outline, null, WalkingEarRim);
                 context.DrawGeometry(null, WhiskerPen, WalkingNearWhiskers);
+                DrawHat(context, WalkingHatBrim, WalkingHatAngle);
             }
         }
     }
@@ -1065,6 +1081,7 @@ public sealed class Muchi : Animal
                 context.DrawGeometry(White, null, HuntingHighlights);
                 DrawOutlined(context, Pink, HuntingNose, NosePen);
                 context.DrawGeometry(null, WhiskerPen, HuntingNearWhiskers);
+                DrawHat(context, HuntingHatBrim, HuntingHatAngle);
             }
         }
     }
@@ -1116,6 +1133,7 @@ public sealed class Muchi : Animal
                 context.DrawGeometry(Pink, null, CurledInnerEars);
                 context.DrawGeometry(Outline, null, CurledEarRims);
                 context.DrawGeometry(null, WhiskerPen, CurledWhiskers);
+                DrawHat(context, CurledHatBrim, CurledHatAngle);
             }
         }
 
@@ -1147,11 +1165,17 @@ public sealed class Muchi : Animal
             context.DrawGeometry(Pink, null, BellyUpInnerEars);
             context.DrawGeometry(Outline, null, BellyUpEarRims);
             context.DrawGeometry(null, WhiskerPen, BellyUpNearWhiskers);
+            DrawHat(context, BellyUpHatBrim, BellyUpHatAngle);
             DrawRotated(context, HindPawBase, sway, () => DrawOutlined(context, _furBrush, BellyUpHindPaw));
         }
 
         DrawZzz(context, ZzzPen, new Point(72, 32), phase);
     }
+
+    // The middle of the brim is in the art coordinates of the pose like the rest of Muchi, while inside of a pose
+    // the hat is drawn in the design space units, see ArtSpace.
+    private void DrawHat(DrawingContext context, Point brimCenter, double angle) =>
+        DrawChristmasHat(context, brimCenter * ArtScale, HatSize, angle);
 
     private static void DrawRotated(DrawingContext context, Point pivot, double angle, Action draw)
     {

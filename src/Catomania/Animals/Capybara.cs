@@ -49,9 +49,20 @@ public sealed class Capybara : Animal
     private const double TwirlHeadTilt = 10;
     private const double TwirlHeadBob = 24;
 
+    // The Christmas hat sits low on the crown, between the ears, and covers the sprout. Its tip stays in the design
+    // space at the top of a hop. The middles of the brim are in the art coordinates, the angles in radians.
+    private const double HatSize = 0.95;
+    private const double SideHatAngle = 0.1;
+    private const double SleepingHatAngle = SideHatAngle + (15 * Math.PI / 180);
+
     // Where the lowered head of the sleeping capybara goes on the running one, in the art coordinates.
     private static readonly Vector RunningHeadShift = new(14, -46);
     private static readonly Vector RunningSproutShift = new(-9.34, 3.152);
+
+    private static readonly Point HatBrimCenter = new(403.5, 155);
+    private static readonly Point SideHatBrimCenter = new(520.7, 208);
+    // The side placement turned with the tilted head of the sleeping and running capybara.
+    private static readonly Point SleepingHatBrimCenter = new(551.3, 271.1);
 
     // The song is sung note by note, and every note is one swing of the booty, to one side and then
     // to the other: first the long and slow "Ca-pi-baa-ra..." with the "baa" and the "ra" drawn out,
@@ -620,7 +631,7 @@ public sealed class Capybara : Animal
         return state.IsBlinking && face is Face.Idle or Face.LookAhead ? Face.Blink : face;
     }
 
-    private static void DrawSitting(DrawingContext context, AnimalRenderState state)
+    private void DrawSitting(DrawingContext context, AnimalRenderState state)
     {
         var face = GetFace(state);
         var isDragged = state.State == AnimalAnimationState.Dragged;
@@ -705,9 +716,9 @@ public sealed class Capybara : Animal
         * transform
         * Matrix.CreateTranslation(TwirlPivotX, TwirlPivotY);
 
-    private static void DrawHead(DrawingContext context, Face face)
+    private void DrawHead(DrawingContext context, Face face)
     {
-        DrawOutlined(context, Leaf, Sprout);
+        DrawSprout(context, Sprout);
         DrawOutlined(context, Fur, Head);
         Art.DrawEllipse(context, Cheek, null, new Point(257, 323), 39, 30);
         Art.DrawEllipse(context, Cheek, null, new Point(551, 323), 39, 30);
@@ -756,6 +767,8 @@ public sealed class Capybara : Animal
                 DrawEyes(context, EyeCenters, 0);
                 break;
         }
+
+        DrawHat(context, HatBrimCenter, 0);
     }
 
     // The capybara holds a slice of watermelon in its paws and munches on it.
@@ -804,7 +817,7 @@ public sealed class Capybara : Animal
         }
     }
 
-    private static void DrawWalking(DrawingContext context, AnimalRenderState state)
+    private void DrawWalking(DrawingContext context, AnimalRenderState state)
     {
         var phase = state.Phase;
         var isRunning = state.State == AnimalAnimationState.Run;
@@ -853,9 +866,9 @@ public sealed class Capybara : Animal
         }
     }
 
-    private static void DrawSideHead(DrawingContext context, bool isBlinking)
+    private void DrawSideHead(DrawingContext context, bool isBlinking)
     {
-        DrawOutlined(context, Leaf, SideSprout);
+        DrawSprout(context, SideSprout);
         context.DrawGeometry(FurDark, null, SideFarEarInner);
         context.DrawGeometry(Outline, null, SideFarEarRim);
         DrawOutlined(context, Fur, SideHead);
@@ -876,18 +889,21 @@ public sealed class Capybara : Animal
         context.DrawGeometry(FurDark, null, SideNosePatch);
         context.DrawGeometry(null, FacePen, SideMouth);
         context.DrawGeometry(Outline, null, SideNostrils);
+
+        // The near ear is in front of the hat.
+        DrawHat(context, SideHatBrimCenter, SideHatAngle);
         context.DrawGeometry(FurDark, null, SideNearEarInner);
         context.DrawGeometry(Outline, null, SideNearEarRim);
     }
 
     // The running capybara stretches its head forward and down, the same as the sleeping one.
-    private static void DrawRunningHead(DrawingContext context, bool isBlinking)
+    private void DrawRunningHead(DrawingContext context, bool isBlinking)
     {
         using (Art.Push(context, Matrix.CreateTranslation(RunningHeadShift.X, RunningHeadShift.Y)))
         {
             using (Art.Push(context, Matrix.CreateTranslation(RunningSproutShift.X, RunningSproutShift.Y)))
             {
-                DrawOutlined(context, Leaf, SleepingSprout);
+                DrawSprout(context, SleepingSprout);
             }
 
             context.DrawGeometry(FurDark, null, SleepingFarEarInner);
@@ -901,6 +917,7 @@ public sealed class Capybara : Animal
             context.DrawGeometry(FurDark, null, SleepingNosePatch);
             context.DrawGeometry(null, FacePen, SleepingMouth);
             context.DrawGeometry(Outline, null, SleepingNostrils);
+            DrawHat(context, SleepingHatBrimCenter, SleepingHatAngle);
             context.DrawGeometry(FurDark, null, SleepingNearEarInner);
             context.DrawGeometry(Outline, null, SleepingNearEarRim);
             DrawRunningEye(context, RunningEyeCenters[0], isBlinking);
@@ -920,7 +937,7 @@ public sealed class Capybara : Animal
         Art.DrawEllipse(context, Brushes.White, null, new Point(center.X - 4.546, center.Y - 10.376), 4.718, 4.718);
     }
 
-    private static void DrawSleeping(DrawingContext context, double phase)
+    private void DrawSleeping(DrawingContext context, double phase)
     {
         var breathe = Math.Sin(phase);
 
@@ -943,7 +960,7 @@ public sealed class Capybara : Animal
 
             using (Art.Push(context, Matrix.CreateTranslation(0, breathe * 3)))
             {
-                DrawOutlined(context, Leaf, SleepingSprout);
+                DrawSprout(context, SleepingSprout);
                 context.DrawGeometry(FurDark, null, SleepingFarEarInner);
                 context.DrawGeometry(Outline, null, SleepingFarEarRim);
                 DrawOutlined(context, Fur, SleepingHead);
@@ -956,6 +973,7 @@ public sealed class Capybara : Animal
                 context.DrawGeometry(FurDark, null, SleepingNosePatch);
                 context.DrawGeometry(null, FacePen, SleepingMouth);
                 context.DrawGeometry(Outline, null, SleepingNostrils);
+                DrawHat(context, SleepingHatBrimCenter, SleepingHatAngle);
                 context.DrawGeometry(FurDark, null, SleepingNearEarInner);
                 context.DrawGeometry(Outline, null, SleepingNearEarRim);
                 DrawRotated(context, new Point(436.247, 335.723), () =>
@@ -975,6 +993,18 @@ public sealed class Capybara : Animal
             draw();
         }
     }
+
+    // The sprout grows where the hat sits, so the hat covers it.
+    private void DrawSprout(DrawingContext context, Geometry sprout)
+    {
+        if (!WearsChristmasHat)
+        {
+            DrawOutlined(context, Leaf, sprout);
+        }
+    }
+
+    private void DrawHat(DrawingContext context, Point artBrimCenter, double angle) =>
+        DrawChristmasHat(context, artBrimCenter * ArtScale, HatSize, angle);
 
     private static void DrawOutlined(DrawingContext context, IBrush fill, Geometry geometry)
     {

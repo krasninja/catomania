@@ -37,6 +37,11 @@ public sealed partial class App : Application
     public const string CrossScreenBordersSetting = nameof(AppSettings.CrossScreenBorders);
 
     /// <summary>
+    /// Tray menu item parameter of the Christmas hat check box.
+    /// </summary>
+    public const string ChristmasHatSetting = nameof(AppSettings.ChristmasHat);
+
+    /// <summary>
     /// Tray menu item parameter of the launch at system startup check box.
     /// </summary>
     public const string LaunchAtStartupSetting = nameof(LaunchAtStartupSetting);
@@ -112,6 +117,7 @@ public sealed partial class App : Application
                 PauseSetting => _settings.Paused,
                 AlwaysOnTopSetting => _settings.AlwaysOnTop,
                 CrossScreenBordersSetting => _settings.CrossScreenBorders,
+                ChristmasHatSetting => _settings.ChristmasHat,
                 LaunchAtStartupSetting => IsLaunchAtStartupEnabled(),
                 _ => item.IsChecked,
             };
@@ -228,6 +234,8 @@ public sealed partial class App : Application
     private void OnTopmostClick(object? sender, EventArgs e) => _appCommands?.ToggleAlwaysOnTop();
 
     private void OnCrossScreenBordersClick(object? sender, EventArgs e) => _appCommands?.ToggleCrossScreenBorders();
+
+    private void OnChristmasHatClick(object? sender, EventArgs e) => _appCommands?.ToggleChristmasHat();
 
     private async void OnLaunchAtStartupClick(object? sender, EventArgs e)
     {

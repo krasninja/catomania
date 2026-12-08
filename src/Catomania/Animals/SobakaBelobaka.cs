@@ -41,6 +41,10 @@ public sealed class SobakaBelobaka : Animal
     // Like Muchi, the dog glances to the side when the cursor is more to the side than up or down.
     private const double LookSideThreshold = 0.3;
 
+    // The Christmas hat, see DrawHat. The size is in the design space, the angle in radians.
+    private const double HatSize = 0.85;
+    private const double WalkingHatAngle = 0.1;
+
     private static readonly Matrix ArtToDesign = Matrix.CreateScale(ArtScale, ArtScale)
         * Matrix.CreateTranslation(DesignSize / 2, GroundY);
 
@@ -57,6 +61,13 @@ public sealed class SobakaBelobaka : Animal
     private static readonly Point FarShoulder = new(134, -180);
     private static readonly Point NearShoulder = new(5, -160);
     private static readonly Point NearHip = new(-240, -170);
+
+    // The middle of the brim of the Christmas hat on the head in every pose. The fluffy head is tall, so the hat is
+    // pulled down over the curls on top of it, otherwise it would leave the window at the top of a hop.
+    private static readonly Point SittingHatBrim = new(0, -521);
+    private static readonly Point WalkingHatBrim = new(122, -538);
+    private static readonly Point PlayingHatBrim = new(98, -334);
+    private static readonly Point SleepingHatBrim = new(127, -313);
 
     // From the eyes of the sitting dog to the eyes of the walking dog, the left eye first.
     private static readonly Vector[] WalkingEyeShifts = [new(119.3, -7.7), new(118.6, -22.9)];
@@ -144,7 +155,7 @@ public sealed class SobakaBelobaka : Animal
         return state.IsBlinking && face != Face.Happy ? Face.Blink : face;
     }
 
-    private static void DrawSitting(DrawingContext context, AnimalRenderState state)
+    private void DrawSitting(DrawingContext context, AnimalRenderState state)
     {
         var face = GetFace(state);
         var tail = face == Face.Happy
@@ -159,17 +170,20 @@ public sealed class SobakaBelobaka : Animal
             if (face == Face.Happy)
             {
                 SobakaBelobakaArtwork.Draw(context, HappyFace);
-                return;
+            }
+            else
+            {
+                SobakaBelobakaArtwork.Draw(context, Nose);
+                SobakaBelobakaArtwork.Draw(context, face switch
+                {
+                    Face.Blink => ClosedEyes,
+                    Face.Following => GetFollowingEyes(state),
+                    _ => Eyes,
+                });
+                SobakaBelobakaArtwork.Draw(context, Cheeks);
             }
 
-            SobakaBelobakaArtwork.Draw(context, Nose);
-            SobakaBelobakaArtwork.Draw(context, face switch
-            {
-                Face.Blink => ClosedEyes,
-                Face.Following => GetFollowingEyes(state),
-                _ => Eyes,
-            });
-            SobakaBelobakaArtwork.Draw(context, Cheeks);
+            DrawHat(context, SittingHatBrim, 0);
         }
     }
 
@@ -193,7 +207,7 @@ public sealed class SobakaBelobaka : Animal
     }
 
     // Sits up with the front paws held up, the hind legs dangle and swing when the dog is picked up.
-    private static void DrawBegging(DrawingContext context, AnimalRenderState state, bool isDragged)
+    private void DrawBegging(DrawingContext context, AnimalRenderState state, bool isDragged)
     {
         var tail = Math.Sin(state.Phase * 3) * HappyTailWag;
         if (!isDragged)
@@ -214,11 +228,12 @@ public sealed class SobakaBelobaka : Animal
 
             SobakaBelobakaArtwork.Draw(context, BeggingBody);
             SobakaBelobakaArtwork.Draw(context, CuteFace);
+            DrawHat(context, SittingHatBrim, 0);
         }
     }
 
     // The raised paw waves a few times during the trick, rising and fading out smoothly.
-    private static void DrawWaving(DrawingContext context, AnimalRenderState state)
+    private void DrawWaving(DrawingContext context, AnimalRenderState state)
     {
         var progress = Math.Clamp(state.TrickProgress, 0, 1);
         var wave = Math.Sin(progress * TwoPi * 4) * Math.Sin(Math.PI * progress) * PawWave;
@@ -231,11 +246,12 @@ public sealed class SobakaBelobaka : Animal
             SobakaBelobakaArtwork.Draw(context, BeggingHindLegs);
             SobakaBelobakaArtwork.Draw(context, WavingBody);
             SobakaBelobakaArtwork.Draw(context, WavingFace);
+            DrawHat(context, SittingHatBrim, 0);
             DrawRotated(context, WavingShoulder, wave, WavingPaw);
         }
     }
 
-    private static void DrawPlaying(DrawingContext context, AnimalRenderState state)
+    private void DrawPlaying(DrawingContext context, AnimalRenderState state)
     {
         var tail = Math.Sin(state.Phase * 3) * HappyTailWag;
 
@@ -244,11 +260,12 @@ public sealed class SobakaBelobaka : Animal
         {
             DrawRotated(context, PlayingTailBase, tail, PlayingTail);
             SobakaBelobakaArtwork.Draw(context, PlayingBody);
+            DrawHat(context, PlayingHatBrim, 0);
         }
     }
 
     // The dog walks and runs in the same pose, running only takes longer and higher steps.
-    private static void DrawWalking(
+    private void DrawWalking(
         DrawingContext context, AnimalRenderState state, Gait gait, double lean, double bobHeight)
     {
         var phase = state.Phase;
@@ -285,6 +302,7 @@ public sealed class SobakaBelobaka : Animal
                 }
 
                 SobakaBelobakaArtwork.Draw(context, WalkingCheeks);
+                DrawHat(context, WalkingHatBrim, WalkingHatAngle);
             }
         }
     }
@@ -316,16 +334,22 @@ public sealed class SobakaBelobaka : Animal
         }
     }
 
-    private static void DrawSleeping(DrawingContext context, double phase)
+    private void DrawSleeping(DrawingContext context, double phase)
     {
         context.DrawEllipse(ShadowBrush, null, new Point(DesignSize / 2, ShadowY), 38, 5);
         using (Art.PushPose(context, Breathe(phase, SleepingBreath) * ArtToDesign))
         {
             SobakaBelobakaArtwork.Draw(context, Sleeping);
+            DrawHat(context, SleepingHatBrim, 0);
         }
 
         DrawZzz(context, ZzzPen, new Point(70, 48), phase);
     }
+
+    // The middle of the brim is in the art coordinates of the pose like the rest of the dog, while inside of a pose
+    // the hat is drawn in the design space units, see ArtSpace.
+    private void DrawHat(DrawingContext context, Point brimCenter, double angle) =>
+        DrawChristmasHat(context, brimCenter * ArtScale, HatSize, angle);
 
     // The chest rises and falls, the paws stay on the ground.
     private static Matrix Breathe(double phase, double depth) => Matrix.CreateScale(1, 1 + (Math.Sin(phase) * depth));

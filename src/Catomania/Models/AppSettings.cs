@@ -67,6 +67,12 @@ public sealed class AppSettings
     public bool CrossScreenBorders { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the animal wears a Christmas hat during the
+    /// <see cref="ChristmasSeason" />.
+    /// </summary>
+    public bool ChristmasHat { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the number of seconds of cursor inactivity before the animal falls asleep.
     /// </summary>
     public int SleepAfterSeconds { get; set; } = 30;

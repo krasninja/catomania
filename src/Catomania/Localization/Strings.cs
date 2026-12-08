@@ -104,6 +104,8 @@ public static partial class Strings
 
     public static string CrossScreenBorders => Get();
 
+    public static string ChristmasHat => Get();
+
     public static string Recenter => Get();
 
     public static string CheckForUpdates => Get();

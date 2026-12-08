@@ -153,7 +153,7 @@ public sealed class Parrot : Animal
         }
     }
 
-    private static void DrawStanding(DrawingContext context, ParrotPalette palette, AnimalRenderState state)
+    private void DrawStanding(DrawingContext context, ParrotPalette palette, AnimalRenderState state)
     {
         var phase = state.Phase;
         var pose = state.State switch
@@ -249,7 +249,7 @@ public sealed class Parrot : Animal
         context.DrawLine(ToePen, foot, new Point(foot.X - 3, foot.Y));
     }
 
-    private static void DrawSleeping(DrawingContext context, ParrotPalette palette, double phase)
+    private void DrawSleeping(DrawingContext context, ParrotPalette palette, double phase)
     {
         var breathe = Math.Sin(phase);
 
@@ -314,7 +314,7 @@ public sealed class Parrot : Animal
         }
     }
 
-    private static void DrawHead(DrawingContext context, ParrotPalette palette, Point center, double tiltDegrees, EyePose eye)
+    private void DrawHead(DrawingContext context, ParrotPalette palette, Point center, double tiltDegrees, EyePose eye)
     {
         using (context.PushTransform(RotateAround(tiltDegrees, center.X, center.Y)))
         {
@@ -344,6 +344,9 @@ public sealed class Parrot : Animal
                 context.DrawGeometry(palette.LowerBeak, BeakOutlinePen, LowerBeak);
                 context.DrawGeometry(palette.UpperBeak, BeakOutlinePen, UpperBeak);
             }
+
+            // On the crown behind the eye, it tilts with the head.
+            DrawChristmasHat(context, new Point(center.X - 1.5, center.Y - 10), 0.65, -0.1);
         }
     }
 

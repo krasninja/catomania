@@ -53,6 +53,7 @@
   <data name="LaunchAtStartup" xml:space="preserve"><value>Lancer au démarrage du système</value></data>
   <data name="AlwaysOnTop" xml:space="preserve"><value>Toujours au premier plan</value></data>
   <data name="CrossScreenBorders" xml:space="preserve"><value>Traverser les bords de l’écran</value></data>
+  <data name="ChristmasHat" xml:space="preserve"><value>Bonnet de Noël</value></data>
   <data name="Recenter" xml:space="preserve"><value>Recentrer</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>Rechercher des mises à jour</value></data>
   <data name="Help" xml:space="preserve"><value>Aide</value></data>

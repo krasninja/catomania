@@ -138,7 +138,7 @@ public sealed class Dog : Animal
         }
     }
 
-    private static void DrawUpright(DrawingContext context, DogPalette palette, AnimalRenderState state)
+    private void DrawUpright(DrawingContext context, DogPalette palette, AnimalRenderState state)
     {
         var phase = state.Phase;
         var isDragged = state.State == AnimalAnimationState.Dragged;
@@ -232,7 +232,7 @@ public sealed class Dog : Animal
             brush, palette.ThinOutlinePen, new Point(foot.X + 1.6, foot.Y - (LegWidth * 0.32)), LegWidth * 0.68, LegWidth * 0.42);
     }
 
-    private static void DrawHead(DrawingContext context, DogPalette palette, AnimalRenderState state)
+    private void DrawHead(DrawingContext context, DogPalette palette, AnimalRenderState state)
     {
         var phase = state.Phase;
         var isDragged = state.State == AnimalAnimationState.Dragged;
@@ -290,6 +290,9 @@ public sealed class Dog : Animal
             context.DrawGeometry(palette.Patch, palette.OutlinePen, Ear);
             context.DrawGeometry(null, palette.StrandPen, EarStrands);
         }
+
+        // Pushed back on the crown over the root of the ear, so the tip stays in the window at the top of a hop.
+        DrawChristmasHat(context, new Point(73.5, 30.5), 0.58, -0.25);
     }
 
     private static void DrawEye(DrawingContext context, DogPalette palette, bool isDragged)
@@ -306,7 +309,7 @@ public sealed class Dog : Animal
         }
     }
 
-    private static void DrawSleeping(DrawingContext context, DogPalette palette, double phase)
+    private void DrawSleeping(DrawingContext context, DogPalette palette, double phase)
     {
         var breathe = Math.Sin(phase);
 
@@ -343,6 +346,7 @@ public sealed class Dog : Animal
             context.DrawEllipse(palette.Nose, null, new Point(89.5, 80.5), 2.2, 2);
             context.DrawGeometry(null, ClosedEyePen, SleepingEye);
             context.DrawGeometry(palette.Patch, palette.OutlinePen, SleepingEar);
+            DrawChristmasHat(context, new Point(69, 67.5), 0.58, -0.2);
         }
 
         DrawZzz(context, ZzzPen, new Point(80, 60), phase);

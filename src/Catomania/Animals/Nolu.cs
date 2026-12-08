@@ -49,6 +49,11 @@ public sealed class Nolu : Animal
     // How much lower the sitting Nolu is than the standing one, the antlers go down with it.
     private const double SleepingDrop = 78.4;
 
+    // The Christmas hat sits on the crown between the antlers, see DrawHat. The size is in the design space,
+    // the angle in radians.
+    private const double HatSize = 0.65;
+    private const double SideHatAngle = 0.1;
+
     private static readonly Color PupilColor = Color.FromUInt32(0xFF000000);
 
     private static readonly Matrix ArtToDesign = Matrix.CreateScale(ArtScale, ArtScale)
@@ -571,6 +576,11 @@ public sealed class Nolu : Animal
     private static readonly Point SideDot = new(460.066, 247.643);
     private static readonly Point Feet = new(ArtCenterX, ArtGroundY);
 
+    // The middle of the brim of the Christmas hat in the front and in the side view, the sleeping Nolu sits lower
+    // by SleepingDrop.
+    private static readonly Point StandingHatBrim = new(ArtCenterX, 113);
+    private static readonly Point SideHatBrim = new(345, 128);
+
     private readonly IBrush _furBrush;
     private readonly IBrush _skinBrush;
 
@@ -728,6 +738,8 @@ public sealed class Nolu : Animal
                 {
                     DrawMushroom(context, state.TrickProgress);
                 }
+
+                DrawHat(context, StandingHatBrim, 0);
             }
         }
     }
@@ -885,6 +897,7 @@ public sealed class Nolu : Animal
 
                 context.DrawGeometry(Outline, null, SideNose);
                 Art.DrawEllipse(context, Outline, null, SideDot, 4.93, 4.93);
+                DrawHat(context, SideHatBrim, SideHatAngle);
             }
         }
     }
@@ -930,11 +943,17 @@ public sealed class Nolu : Animal
                 context.DrawGeometry(Outline, null, SleepingNose);
                 DrawDots(context, SleepingDots);
                 context.DrawGeometry(Outline, null, SleepingMouth);
+                DrawHat(context, StandingHatBrim + new Vector(0, SleepingDrop), 0);
             }
         }
 
         DrawZzz(context, ZzzPen, new Point(64, 40), phase);
     }
+
+    // The middle of the brim is in the art coordinates of the pose like the rest of Nolu, while inside of a pose
+    // the hat is drawn in the design space units, see ArtSpace.
+    private void DrawHat(DrawingContext context, Point brimCenter, double angle) =>
+        DrawChristmasHat(context, brimCenter * ArtScale, HatSize, angle);
 
     private void DrawRotated(DrawingContext context, Point pivot, double angle, Action draw)
     {

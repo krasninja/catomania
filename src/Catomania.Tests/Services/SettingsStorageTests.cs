@@ -37,6 +37,7 @@ public sealed class SettingsStorageTests : IDisposable
         Assert.True(settings.AlwaysOnTop);
         Assert.False(settings.Paused);
         Assert.False(settings.CrossScreenBorders);
+        Assert.True(settings.ChristmasHat);
     }
 
     [Fact]
@@ -73,6 +74,7 @@ public sealed class SettingsStorageTests : IDisposable
             AlwaysOnTop = false,
             Paused = true,
             CrossScreenBorders = true,
+            ChristmasHat = false,
             SleepAfterSeconds = 7,
         };
 
@@ -93,6 +95,7 @@ public sealed class SettingsStorageTests : IDisposable
         Assert.False(loaded.AlwaysOnTop);
         Assert.True(loaded.Paused);
         Assert.True(loaded.CrossScreenBorders);
+        Assert.False(loaded.ChristmasHat);
         Assert.Equal(7, loaded.SleepAfterSeconds);
     }
 

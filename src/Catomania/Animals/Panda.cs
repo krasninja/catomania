@@ -120,7 +120,7 @@ public sealed class Panda : Animal
         }
     }
 
-    private static void DrawUpright(DrawingContext context, AnimalRenderState state)
+    private void DrawUpright(DrawingContext context, AnimalRenderState state)
     {
         var phase = state.Phase;
         var isDragged = state.State == AnimalAnimationState.Dragged;
@@ -188,7 +188,7 @@ public sealed class Panda : Animal
         DrawLimb(context, isFar ? PatchFar : Patch, hip, foot);
     }
 
-    private static void DrawHead(DrawingContext context, double bob, AnimalRenderState state)
+    private void DrawHead(DrawingContext context, double bob, AnimalRenderState state)
     {
         var isDragged = state.State == AnimalAnimationState.Dragged;
         var isHappy = !isDragged && state.Trick == AnimalTrick.Happy;
@@ -235,6 +235,9 @@ public sealed class Panda : Animal
                 context.DrawGeometry(null, FacePen, MouthLeft);
                 context.DrawGeometry(null, FacePen, MouthRight);
             }
+
+            // Between the ears, which stick out on both sides of the brim.
+            DrawChristmasHat(context, new Point(70.5, 30), 0.95, 0.1);
         }
     }
 
@@ -276,7 +279,7 @@ public sealed class Panda : Animal
         return geometry;
     }
 
-    private static void DrawSleeping(DrawingContext context, double phase)
+    private void DrawSleeping(DrawingContext context, double phase)
     {
         var breathe = Math.Sin(phase);
 
@@ -327,6 +330,8 @@ public sealed class Panda : Animal
             // A drool bubble grows and shrinks with the breath.
             var bubble = 1.6 + (breathe * 0.6);
             context.DrawEllipse(Drool, null, new Point(52.6, 64.6 + bubble), bubble, bubble * 1.2);
+
+            DrawChristmasHat(context, new Point(50, 36), 0.95);
         }
 
         DrawZzz(context, ZzzPen, new Point(70, 36), phase);

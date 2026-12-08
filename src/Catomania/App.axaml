@@ -225,6 +225,10 @@
                                                 ToggleType="CheckBox"
                                                 CommandParameter="{x:Static local:App.CrossScreenBordersSetting}"
                                                 Click="OnCrossScreenBordersClick" />
+                                <NativeMenuItem Header="{x:Static localization:Strings.ChristmasHat}"
+                                                ToggleType="CheckBox"
+                                                CommandParameter="{x:Static local:App.ChristmasHatSetting}"
+                                                Click="OnChristmasHatClick" />
                             </NativeMenu>
                         </NativeMenuItem>
                         <NativeMenuItemSeparator />

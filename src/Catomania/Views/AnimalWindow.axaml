@@ -274,6 +274,10 @@
                           Header="{x:Static localization:Strings.CrossScreenBorders}"
                           ToggleType="CheckBox"
                           Click="OnCrossScreenBordersClick" />
+                <MenuItem x:Name="ChristmasHatMenuItem"
+                          Header="{x:Static localization:Strings.ChristmasHat}"
+                          ToggleType="CheckBox"
+                          Click="OnChristmasHatClick" />
                 <MenuItem x:Name="LaunchAtStartupMenuItem"
                           Header="{x:Static localization:Strings.LaunchAtStartup}"
                           ToggleType="CheckBox"

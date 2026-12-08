@@ -30,6 +30,10 @@ public sealed class Frog : Animal
     private const double SleepingHeadDrop = 108;
     private const double EyeHighlightDistance = 22.75;
 
+    // The Christmas hat sits on the crown between the bulging eyes, in the art coordinates.
+    private const double HatSize = 0.8;
+    private static readonly Point HatBrimCenter = new(400, 163);
+
     private static readonly Color SkinColor = Color.FromUInt32(0xFFBDE28F);
     private static readonly Color PupilColor = Color.FromUInt32(0xFF141612);
 
@@ -373,7 +377,7 @@ public sealed class Frog : Animal
             : face;
     }
 
-    private static void DrawSitting(DrawingContext context, Pose pose, Face face, AnimalRenderState state)
+    private void DrawSitting(DrawingContext context, Pose pose, Face face, AnimalRenderState state)
     {
         var rise = (StretchHeight * pose.Stretch) - pose.Crouch;
 
@@ -412,7 +416,7 @@ public sealed class Frog : Animal
         }
     }
 
-    private static void DrawHead(DrawingContext context, Face face, AnimalRenderState state)
+    private void DrawHead(DrawingContext context, Face face, AnimalRenderState state)
     {
         DrawOutlined(context, Skin, Head);
         Art.DrawEllipse(context, Cheek, null, new Point(247, 287), 39, 30);
@@ -453,6 +457,8 @@ public sealed class Frog : Animal
                 context.DrawGeometry(null, FacePen, Smile);
                 break;
         }
+
+        DrawHat(context);
     }
 
     private static void DrawEyes(
@@ -545,7 +551,7 @@ public sealed class Frog : Animal
         context.DrawGeometry(null, FlyFacePen, FlyEyeCrosses);
     }
 
-    private static void DrawSleeping(DrawingContext context, double phase)
+    private void DrawSleeping(DrawingContext context, double phase)
     {
         var breathe = Math.Sin(phase) * 5;
 
@@ -570,11 +576,15 @@ public sealed class Frog : Animal
                 Art.DrawEllipse(context, Cheek, null, new Point(553, 287), 39, 30);
                 DrawClosedEyes(context, ClosedEyes);
                 context.DrawGeometry(null, FacePen, SleepingMouth);
+                DrawHat(context);
             }
         }
 
         DrawZzz(context, ZzzPen, new Point(62, 40), phase);
     }
+
+    private void DrawHat(DrawingContext context) =>
+        DrawChristmasHat(context, HatBrimCenter * ArtScale, HatSize);
 
     private static void DrawOutlined(DrawingContext context, IBrush fill, Geometry geometry) =>
         DrawOutlined(context, fill, geometry, OutlinePen);

@@ -29,8 +29,9 @@ Catomania is a small Avalonia desktop for those who wants to add a cat into your
    - Nolu, a shaggy forest creature with deer antlers
    - Muchi the Cat, a round-faced kitten with five fur colors (orange, gray, black, beige and brown) that sleeps curled up or on its back
    - Sobaka-belobaka (Собака-белобака), a fluffy white puppy that begs, waves hello and bows to play.
-5. Settings are saved between runs in the user configuration directory.
-6. Self-updates from the Velopack release feed when installed.
+5. From December 15 to January 14 the animals wear a Christmas hat; it can be turned off with the "Christmas hat" option.
+6. Settings are saved between runs in the user configuration directory.
+7. Self-updates from the Velopack release feed when installed.
 
 ## Install
 

@@ -53,6 +53,7 @@
   <data name="LaunchAtStartup" xml:space="preserve"><value>系统启动时运行</value></data>
   <data name="AlwaysOnTop" xml:space="preserve"><value>始终置顶</value></data>
   <data name="CrossScreenBorders" xml:space="preserve"><value>跨越屏幕边界</value></data>
+  <data name="ChristmasHat" xml:space="preserve"><value>圣诞帽</value></data>
   <data name="Recenter" xml:space="preserve"><value>重新居中</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>检查更新</value></data>
   <data name="Help" xml:space="preserve"><value>帮助</value></data>

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cat's new "hunt" trick in pause mode.
 - The cat and Muchi now sometimes hunt the cursor.
 - "Perch on window" trick for parrot.
+- Every animal wears a Christmas hat from December 15 to January 14, it can be turned off with the new "Christmas hat" option.
 
 ## [0.4.2]
 

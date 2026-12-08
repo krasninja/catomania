@@ -24,6 +24,11 @@ public interface IAppCommands
     void ToggleCrossScreenBorders();
 
     /// <summary>
+    /// Toggle whether the animal wears a Christmas hat during the Christmas season.
+    /// </summary>
+    void ToggleChristmasHat();
+
+    /// <summary>
     /// Move the animal back to the cursor.
     /// </summary>
     void Recenter();

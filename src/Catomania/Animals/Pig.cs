@@ -112,7 +112,7 @@ public sealed class Pig : Animal
         }
     }
 
-    private static void DrawUpright(DrawingContext context, AnimalRenderState state)
+    private void DrawUpright(DrawingContext context, AnimalRenderState state)
     {
         var phase = state.Phase;
         var isDragged = state.State == AnimalAnimationState.Dragged;
@@ -206,7 +206,7 @@ public sealed class Pig : Animal
         }
     }
 
-    private static void DrawHead(DrawingContext context, double bob, AnimalRenderState state)
+    private void DrawHead(DrawingContext context, double bob, AnimalRenderState state)
     {
         var isDragged = state.State == AnimalAnimationState.Dragged;
         using (context.PushTransform(Matrix.CreateTranslation(0, bob * 0.6)))
@@ -233,10 +233,13 @@ public sealed class Pig : Animal
             {
                 context.DrawGeometry(null, FacePen, Mouth);
             }
+
+            // Between the ears, the brim hides where they grow from.
+            DrawChristmasHat(context, new Point(72, 33), 0.8, 0.1);
         }
     }
 
-    private static void DrawSleeping(DrawingContext context, double phase)
+    private void DrawSleeping(DrawingContext context, double phase)
     {
         var breathe = Math.Sin(phase) * 0.9;
 
@@ -271,6 +274,7 @@ public sealed class Pig : Animal
         context.DrawEllipse(Outline, null, new Point(29, 81.7), 1.05, 1.45);
         context.DrawEllipse(Outline, null, new Point(35, 81.7), 1.05, 1.45);
         context.DrawGeometry(null, FacePen, SleepingMouth);
+        DrawChristmasHat(context, new Point(29, 61), 0.8, -0.1);
 
         context.DrawEllipse(Skin, OutlinePen, new Point(43, 88), 5.5, 3.3);
         context.DrawLine(HoofPen, new Point(42, 86.5), new Point(42, 89.5));

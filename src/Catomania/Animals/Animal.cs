@@ -74,6 +74,12 @@ public abstract class Animal
     public abstract string Sound { get; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the animal wears a Christmas hat. Each animal puts it on its head in
+    /// every pose with <see cref="DrawChristmasHat" />.
+    /// </summary>
+    public bool WearsChristmasHat { get; set; }
+
+    /// <summary>
     /// Get what the animal says in the speech bubble during its own animal-specific trick, like the
     /// words of the capybara song. The bubble is updated when the text changes.
     /// </summary>
@@ -209,6 +215,29 @@ public abstract class Animal
         context.EndFigure(true);
 
         return geometry;
+    }
+
+    /// <summary>
+    /// Draw the Christmas hat on the head when the animal wears it. The hat is 24 units wide at the brim at size 1,
+    /// about 17 units tall with the brim, its floppy tip with the pompom hangs back over the left side of the brim.
+    /// Call it after the head, under the same transforms, so the hat follows the head.
+    /// </summary>
+    /// <param name="context">Drawing context.</param>
+    /// <param name="brimCenter">Middle of the brim.</param>
+    /// <param name="size">Scale of the hat.</param>
+    /// <param name="angle">Rotation of the hat around the middle of the brim in radians, positive turns it clockwise,
+    /// tilting it forward.</param>
+    protected void DrawChristmasHat(DrawingContext context, Point brimCenter, double size = 1, double angle = 0)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (!WearsChristmasHat)
+        {
+            return;
+        }
+
+        ChristmasHat.Draw(
+            context,
+            Matrix.CreateScale(size, size) * Matrix.CreateRotation(angle) * Matrix.CreateTranslation(brimCenter.X, brimCenter.Y));
     }
 
     /// <summary>
